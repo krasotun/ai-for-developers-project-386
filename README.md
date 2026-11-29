@@ -68,7 +68,7 @@ mise exec -- osv-scanner scan source --config=osv-scanner.toml \
   --lockfile=frontend/package-lock.json
 ```
 
-Результаты приёмки инструментов качества: [docs/wave-2.md](docs/wave-2.md).
+План развития инструментов качества: [docs/quality-gates-plan.md](docs/quality-gates-plan.md).
 
 ### Целевой сценарий бронирования
 
