@@ -9,6 +9,8 @@ rumdl = "0.3.9"
 typos = "1.52.2"
 hk = "2.14.0"
 betterleaks = "1.9.0"
+"aqua:jdx/jactionlint" = "2.7.0"
+osv-scanner = "2.7.1"
 
 [tools."github:agent-sh/agnix"]
 version = "0.62.0"
