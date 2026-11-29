@@ -30,6 +30,7 @@
 - `commit-msg` проверяет сообщение. Повтор: `git hook run commit-msg -- "$(git rev-parse --git-path COMMIT_EDITMSG)"`.
 - `pre-push` запускает полный `mise run check`.
 - Формат Conventional Commits: `<type>(<scope>): <summary>`; scope обязателен. Разрешённые типы перечислены в `frontend/commitlint.config.mjs`.
+- Коммит реализации ссылается на тикет, который он закрывает.
 - Пример: `feat(backend): add health endpoint`.
 
 ## Agent skills
