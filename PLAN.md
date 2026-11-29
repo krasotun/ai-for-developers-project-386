@@ -1,0 +1,872 @@
+# План: Hexlet project 386 — каркас, проверки, quality gates
+
+> Документ для реализации в новой сессии. Сохранён 2026-11-29,
+> уточнён по фактам окружения в тот же день.
+> Репозиторий: `/Users/maratibragimov/develop/hexlet/ai-for-developers-project-386`
+> Проект: «Календарь звонков» — сервис бронирования календаря.
+
+## Как начать новую сессию
+
+Открыть сессию в корне репозитория и дать агенту:
+
+```text
+Прочитай PLAN.md в корне репозитория и реализуй Волну 1, начиная с шага 1.
+Работай маленькими коммитами, после каждого шага показывай результат
+`mise run check`.
+```
+
+---
+
+## 1. Цель и контекст
+
+Итоговое ТЗ (дословно):
+
+1. Выберите стек и создайте каркас бекенда по getting started вашего фреймворка.
+2. Подключите фронтенд и убедитесь, что он собирается и открывается.
+3. Выберите программу запуска тестов под свой стек, подключите её и напишите один дымовой тест запуска приложения.
+4. Подключите линтеры.
+5. Соберите проверки в одну команду и настройте её вызов из GitHub Actions на каждый push.
+6. Рекомендуем mise для версий, задач, хуков и фоновых процессов.
+7. Подберите инструменты по dev-guardrails и проверьте их запуск.
+8. Запустите инициализацию агента (`/init`), получите `AGENTS.md`, сократите его до рабочего минимума и запишите правило про формат коммитов.
+
+`dev-guardrails` — это тот же репозиторий, что `dev-quality-gates`
+(`github.com/mokevnin/dev-guardrails` редиректит на `dev-quality-gates`).
+Инструкция по внедрению: `docs/adopt.md`; паттерны: `docs/patterns.md`;
+список инструментов: `README.md` + `tools.json`.
+
+## 2. Стек и принятые решения
+
+| Решение | Значение | Комментарий |
+|---|---|---|
+| Бэкенд | ASP.NET Core, .NET 10, minimal API | по Getting Started; SDK 10.0.404 |
+| Фронтенд | Angular 22 | Vitest — дефолтный раннер тестов с Angular 21; CLI 22.3.0 |
+| Node | 24 (LTS) | Angular 22: `^22.22.3 \|\| ^24.15.0 \|\| >=26.0.0` |
+| API-контракт | TypeSpec → OpenAPI 3.0 | позже (Волна 3) |
+| БД | PostgreSQL | позже, через `mise daemons` |
+| Структура | `backend/`, `frontend/`, позже `api/` | вариант A: один корневой `mise.toml` + задачи с `dir` |
+| Toolchain | mise | версии, env, задачи, один хук |
+| Git hooks | hk | pre-commit / pre-push / CI |
+| Обновления зависимостей | Dependabot + cooldown | GitHub-only репозиторий |
+| Формат коммитов | commitlint + Conventional Commits | проверка в pre-commit и CI |
+| Daemons | mise daemons, фаза 3 | postgres + backend + frontend |
+| Mise hooks | только `postinstall = { task = "deps" }` | `enter`/`cd` не используем |
+
+Проверенные версии (2026-11-29): SDK 10.0.404 / runtime 10.0.15,
+Angular CLI 22.3.0, `@angular-eslint/schematics` 22.8.0, Prettier 3.10.1,
+hk 2.14.0, betterleaks v1.9.0 (v2 — RC), rumdl 0.3.9, oasdiff 1.41.0.
+
+### Почему не Oxlint/oxfmt
+
+`tools.json` (oxlint, limitations): «Vue, Svelte and Angular template files are not
+linted… keep ESLint only where you depend on those». В Angular шаблоны — половина
+кода, поэтому берём **ESLint 10 + angular-eslint** и **Prettier**.
+Oxlint/oxfmt для Angular не подходят как единственный линтер/форматтер.
+
+### Angular-специфика
+
+| Работа | Инструмент | Почему |
+|---|---|---|
+| Линт TS + шаблоны | ESLint + angular-eslint (`ng lint`) | Oxlint шаблоны не линтит |
+| Формат | Prettier | понимает Angular-шаблоны; oxfmt — риск |
+| Типы | `ng build` (AOT + `strictTemplates`) | `tsc --noEmit` шаблоны не проверяет |
+| Тесты | Vitest через `ng test --no-watch --no-progress` | дефолт Angular 22 |
+| Мёртвый код | Knip только `--dependencies` | ложные срабатывания на свойствах из шаблонов |
+| Границы | dependency-cruiser только `no-circular` | `no-orphans` ложно ругается на компоненты из шаблонов |
+| CSS | Stylelint | без правил форматирования |
+| A11y | axe-core через Playwright | часть статики даёт `@angular-eslint/template` |
+| Бюджет бандла | Angular budgets | size-limit не нужен |
+
+## 3. Текущее состояние репозитория (на 2026-11-29)
+
+- Кода нет: только `README.md`, `PLAN.md` и `.github/workflows/`.
+- `.github/workflows/hexlet-check.yml` — автогенерируемый, **не редактировать и не удалять**.
+- Нет `package.json`, `*.csproj`, `mise.toml`, `.tool-versions`, `AGENTS.md`, Dockerfile, миграций, OpenAPI.
+- CI: только `hexlet-check.yml`.
+- Локально: `dotnet` 11.0.100, `node` 26.13.1; `mise` установлен, `hk` — нет.
+
+## 4. Целевая структура
+
+```
+.
+├── mise.toml
+├── mise.lock
+├── AGENTS.md
+├── commitlint.config.mjs
+├── .prettierrc
+├── .prettierignore
+├── .gitignore
+├── hk.pkl                     # Волна 2
+├── .github/
+│   ├── workflows/
+│   │   ├── hexlet-check.yml   # НЕ ТРОГАТЬ
+│   │   ├── ci.yml
+│   │   └── security.yml       # Волна 2 (OSV по расписанию)
+│   └── dependabot.yml         # Волна 2
+├── backend/
+│   ├── global.json
+│   ├── Directory.Build.props
+│   ├── Backend.sln
+│   ├── Backend.csproj
+│   ├── Program.cs
+│   ├── appsettings.json
+│   └── tests/
+│       └── Backend.Tests/
+│           ├── Backend.Tests.csproj
+│           └── SmokeTests.cs
+├── frontend/
+│   ├── package.json
+│   ├── angular.json
+│   ├── proxy.conf.json
+│   ├── eslint.config.js
+│   ├── .prettierignore
+│   ├── .stylelintrc.json      # Волна 2
+│   └── src/...
+└── api/                       # Волна 3 (TypeSpec)
+```
+
+---
+
+## 5. Волна 1 — ровно ТЗ (обязательно)
+
+Критерий выхода из волны: **`mise run check` зелёный локально и в CI на каждый push**.
+
+### Шаг 1. Скаффолд бэкенда
+
+> Команды выполнять через `mise run` / `mise exec`: локально стоит SDK 11, а
+> `global.json` ниже разрешит только 10.x. `mise trust` — после того, как
+> появится `mise.toml` (шаг 4).
+
+```bash
+# из корня репозитория
+dotnet new webapi -o backend -n Backend --framework net10.0 --no-openapi
+cd backend
+dotnet new sln -n Backend --format sln
+dotnet sln add Backend.csproj
+dotnet new xunit -o tests/Backend.Tests -n Backend.Tests \
+  --framework net10.0 --xunit-version v2
+dotnet add tests/Backend.Tests reference Backend.csproj
+dotnet add tests/Backend.Tests package Microsoft.AspNetCore.Mvc.Testing \
+  --version 10.0.15
+dotnet sln add tests/Backend.Tests/Backend.Tests.csproj
+```
+
+Почему именно так (проверено на SDK 10/11):
+
+- `-o backend` — иначе `-n Backend` создаст лишний `backend/Backend/`.
+- `--no-openapi` — OpenAPI будет из TypeSpec в Волне 3; шаблонный
+  `Microsoft.AspNetCore.OpenApi` + `MapOpenApi` сейчас не нужны.
+- `--format sln` — в .NET 10 `dotnet new sln` по умолчанию делает `.slnx`,
+  а не `.sln`; `.sln` поддерживают все инструменты.
+- `--xunit-version v2` — дефолт шаблона сейчас v2, но при v3 включается
+  Microsoft.Testing.Platform и меняются CLI-фильтры. Пин обязателен, иначе
+  `dotnet test --filter Category=Smoke` может перестать работать.
+- `project reference` — без него `WebApplicationFactory<Program>` не
+  компилируется.
+- `--version 10.0.15` — без пина `dotnet add package` на машине с SDK 11
+  поставит 11.x и получится NU1202.
+
+`--use-controllers false` не нужен: дефолт шаблона и так `false`
+(флаг валиден, но избыточен).
+
+`backend/global.json` (точную версию взять из `mise exec -- dotnet --version`):
+
+```json
+{
+  "sdk": { "version": "10.0.404", "rollForward": "latestFeature" }
+}
+```
+
+Настройки mise, которые относятся к проекту, держим в `mise.toml`
+(шаг 4), а не через `mise settings add --local`: `--local` пишет в
+`mise.local.toml`, который в `.gitignore`, и в CI его не будет.
+
+`backend/Program.cs` — минимальный API + health + CORS для dev:
+
+```csharp
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddCors(o => o.AddPolicy("dev", p => p
+    .WithOrigins("http://localhost:4200")
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
+
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseCors("dev");
+}
+
+app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+
+app.Run();
+
+// нужно для WebApplicationFactory<Program>
+public partial class Program { }
+```
+
+Файл заменяется целиком: шаблонные `WeatherForecast` и
+`app.UseHttpsRedirection()` уходят. CORS включён только в Development.
+
+`backend/Directory.Build.props` — встроенные анализаторы .NET SDK:
+
+```xml
+<Project>
+  <PropertyGroup>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904</WarningsAsErrors>
+  </PropertyGroup>
+</Project>
+```
+
+> `AnalysisLevel` обязательно пиновать: наборы правил меняются с версией SDK.
+
+`backend/.editorconfig` — минимум: `indent_style = space`, `indent_size = 4`,
+`end_of_line = lf`, `insert_final_newline = true`, `charset = utf-8`.
+
+### Шаг 2. Скаффолд фронтенда и связка с бэкендом
+
+```bash
+npx @angular/cli@22 new frontend \
+  --style=scss --ssr=false --routing --package-manager=npm \
+  --defaults --skip-git
+cd frontend
+npx ng add @angular-eslint/schematics --skip-confirmation
+npm i -D prettier
+```
+
+`--defaults --skip-git` — чтобы не зависать на интерактивных вопросах
+(zoneless, AI-инструменты) и не создавать второй git-репозиторий.
+
+`ng add @angular-eslint/schematics` не ставит Prettier — он ставится отдельно.
+
+Node фиксируем `24` в `mise.toml`: `engines` у Angular 22 —
+`^22.22.3 || ^24.15.0 || >=26.0.0`.
+
+`frontend/proxy.conf.json`:
+
+```json
+{
+  "/api": {
+    "target": "http://localhost:5000",
+    "secure": false,
+    "changeOrigin": true
+  }
+}
+```
+
+`frontend/angular.json` → `serve.options.proxyConfig: "proxy.conf.json"`.
+
+`frontend/src/environments/environment.ts`:
+
+```ts
+export const environment = {
+  production: false,
+  apiBaseUrl: '/api',
+};
+```
+
+Проверка «открывается»:
+
+```bash
+cd backend && dotnet run --no-launch-profile --urls http://localhost:5000   # отдельный терминал
+curl -f http://localhost:5000/health
+
+cd frontend && npx ng serve --proxy-config proxy.conf.json
+curl -f http://localhost:4200
+```
+
+`--no-launch-profile` обязателен: иначе `dotnet run`/`dotnet watch` берут порты
+из `Properties/launchSettings.json` (обычно `https://localhost:7xxx`) и прокси
+на `localhost:5000` не работает.
+
+Оба `curl` должны вернуть 200. Это и есть приёмка пункта 2 ТЗ.
+
+### Шаг 3. Дымовые тесты
+
+Бэкенд — `backend/tests/Backend.Tests/SmokeTests.cs`:
+
+```csharp
+using System.Net;
+using Microsoft.AspNetCore.Mvc.Testing;
+
+public class SmokeTests : IClassFixture<WebApplicationFactory<Program>>
+{
+    private readonly HttpClient _client;
+
+    public SmokeTests(WebApplicationFactory<Program> factory)
+        => _client = factory.CreateClient();
+
+    [Fact]
+    [Trait("Category", "Smoke")]
+    public async Task Health_endpoint_returns_ok()
+    {
+        var response = await _client.GetAsync("/health");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+}
+```
+
+Запуск: `dotnet test --filter Category=Smoke`. Синтаксис работает, пока проект
+на xunit v2 (VSTest) — поэтому версия зафиксирована флагом
+`--xunit-version v2` в шаге 1. При переходе на v3 + Microsoft.Testing.Platform
+фильтр нужно проверить заново.
+
+Фронтенд — заменить дефолтный `app.spec.ts` на дымовой:
+
+```ts
+import { TestBed } from '@angular/core/testing';
+import { AppComponent } from './app.component';
+
+describe('AppComponent (smoke)', () => {
+  it('создаётся и рендерит заголовок', async () => {
+    await TestBed.configureTestingModule({ imports: [AppComponent] }).compileComponents();
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toBeTruthy();
+  });
+});
+```
+
+Запуск: `ng test --no-watch --no-progress`.
+
+### Шаг 4. `mise.toml`
+
+Итоговая версия (версии проверены на 2026-11-29):
+
+```toml
+[settings]
+lockfile = true
+idiomatic_version_file_enable_tools = ["dotnet"]
+
+[tools]
+dotnet = "10"
+node = "24"
+
+[env]
+DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+ASPNETCORE_ENVIRONMENT = "Development"
+# _.file = ".env"  # вернуть в Волне 3, когда появится Postgres:
+# секретов в Волне 1 нет, а отсутствующий .env на чистом клоне ломает команды
+
+[hooks]
+postinstall = { task = "deps" }
+
+# ---------- зависимости ----------
+[tasks.deps]
+depends = ["deps:backend", "deps:frontend"]
+
+[tasks."deps:backend"]
+dir = "backend"
+sources = ["*.csproj", "Directory.Build.props", "global.json", "tests/**/*.csproj"]
+outputs = ["obj/project.assets.json", "tests/Backend.Tests/obj/project.assets.json"]
+run = "dotnet restore"
+
+[tasks."deps:frontend"]
+dir = "frontend"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+run = "npm ci"
+
+# ---------- одна команда ----------
+[tasks.check]
+depends = ["check:backend", "check:frontend"]
+
+[tasks."check:backend"]
+depends = ["backend:lint", "backend:smoke"]
+
+[tasks."backend:build"]
+dir = "backend"
+depends = ["deps:backend"]
+run = "dotnet build --no-restore -warnaserror"
+
+# lint зависит от build: иначе dotnet format и dotnet build параллельно
+# работают по одному obj/
+[tasks."backend:lint"]
+dir = "backend"
+depends = ["backend:build"]
+run = "dotnet format --verify-no-changes --no-restore"
+
+[tasks."backend:smoke"]
+dir = "backend"
+depends = ["backend:build"]
+run = "dotnet test --no-build --filter Category=Smoke"
+
+[tasks."check:frontend"]
+depends = ["frontend:lint", "frontend:format", "frontend:build", "frontend:test"]
+
+[tasks."frontend:lint"]
+dir = "frontend"
+depends = ["deps:frontend"]
+run = "npx ng lint"
+
+[tasks."frontend:format"]
+dir = "frontend"
+depends = ["deps:frontend"]
+run = "npx prettier --check ."
+
+[tasks."frontend:build"]
+dir = "frontend"
+depends = ["deps:frontend"]
+run = "npx ng build"
+
+[tasks."frontend:test"]
+dir = "frontend"
+depends = ["deps:frontend"]
+run = "npx ng test --no-watch --no-progress"
+
+# ---------- сборка и автофиксы ----------
+[tasks.build]
+depends = ["backend:build", "frontend:build"]
+
+[tasks.fix]
+depends = ["fix:backend", "fix:frontend"]
+
+[tasks."fix:backend"]
+dir = "backend"
+run = "dotnet format"
+
+[tasks."fix:frontend"]
+dir = "frontend"
+run = "npx ng lint --fix && npx prettier --write ."
+
+# ---------- запуск ----------
+[tasks.dev]
+run = [{ tasks = ["backend:dev", "frontend:dev"] }]
+
+[tasks."backend:dev"]
+dir = "backend"
+run = "dotnet watch run --no-launch-profile --urls http://localhost:5000"
+
+[tasks."frontend:dev"]
+dir = "frontend"
+run = "npx ng serve --proxy-config proxy.conf.json"
+```
+
+Важные нюансы:
+
+- **`sources`/`outputs` считаются от `dir` задачи, а не от корня репозитория.**
+  Поэтому при `dir = "backend"` пути пишутся как `*.csproj`, а не
+  `backend/*.csproj`. Иначе кэш не срабатывает и `npm ci`/`dotnet restore`
+  гоняются при каждом запуске.
+- `depends` не гарантирует последовательность для независимых задач — цепочку
+  «сборка → тест» задавать через `depends` у самой задачи (`backend:smoke`
+  зависит от `backend:build`), иначе `--no-build` может стартовать раньше сборки.
+- `backend:lint` тоже зависит от `backend:build`: `dotnet format` и
+  `dotnet build` не должны параллельно работать по одному `obj/`.
+- `sources`/`outputs` дают бесплатный кэш: `npm ci`/`dotnet restore` не
+  повторяются, но на чистом клоне выполняются.
+- `[env]` коммитится — никаких секретов. `_.file = ".env"` подключаем в
+  Волне 3 вместе с Postgres; сейчас секретов нет, а отсутствующий `.env` на
+  чистом клоне ломает команды.
+- `postinstall` — единственный mise-хук. Он запускает задачу через `mise run`,
+  поэтому `sources`/`outputs` у `deps` работают и в хуке. `enter`/`cd` не
+  используем: срабатывают на каждый вход в каталог и мешают агенту.
+- `lockfile = true` — `mise.lock` создаётся и поддерживается автоматически.
+
+`mise trust`, затем:
+
+```bash
+mise install
+mise lock --platform linux-x64,macos-arm64
+```
+
+`mise.lock` коммитим — CI ставит те же версии.
+
+### Шаг 5. Prettier
+
+Prettier уже поставлен в шаге 2 (`npm i -D prettier`). Корневой `.prettierrc`
+(Prettier ищет конфиг вверх по дереву, поэтому одного файла в корне достаточно):
+
+```json
+{ "singleQuote": true, "printWidth": 100 }
+```
+
+`frontend/.prettierignore` — обязателен: `--ignore-path` по умолчанию берётся
+из **текущего** каталога, а задача `frontend:format` запускается с
+`dir = "frontend"`. Корневой ignore из неё не виден, и `prettier --check .`
+полезет в `node_modules`.
+
+```text
+node_modules/
+dist/
+.angular/
+coverage/
+```
+
+Корневой `.prettierignore` — для файлов вне `frontend/` (README, PLAN и т.п.):
+`backend/bin/`, `backend/obj/`, `mise.lock`, сгенерированные файлы.
+
+Корневой `.gitignore` (минимум):
+
+```text
+node_modules/
+dist/
+.angular/
+coverage/
+bin/
+obj/
+.env
+.env.*
+!.env.example
+mise.local.toml
+mise.local.lock
+.idea/
+.vs/
+```
+
+### Шаг 6. GitHub Actions на каждый push
+
+`.github/workflows/ci.yml` (actions — на полный SHA, не на тег):
+
+```yaml
+name: ci
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@<SHA>   # v7
+        with:
+          fetch-depth: 0               # нужно для commitlint (Волна 2)
+      - uses: jdx/mise-action@<SHA>    # v5; сам ставит инструменты из mise.toml
+        with:
+          version: 2026.11.0           # пин самой mise, иначе CI обновится сам
+          cache: true
+      - run: mise run check
+```
+
+`mise.lock` в репозитории → `mise-action` сам выполняет
+`mise install --locked`. Трастовать конфиг в CI не нужно: mise в CI-окружении
+доверяет конфигам автоматически.
+
+`hexlet-check.yml` не трогаем — он остаётся отдельным workflow.
+
+### Шаг 7. `/init` и `AGENTS.md`
+
+1. Запустить `/init` в корне репозитория — агент сгенерирует `AGENTS.md`.
+2. Сократить до рабочего минимума (~30–40 строк), оставить только то, что
+   подкреплено проверкой:
+
+```markdown
+# AGENTS.md
+
+## Команды
+- `mise run check` — все проверки; обязателен перед завершением изменения.
+- `mise run fix` — безопасные автофиксы.
+- `mise run build` — сборка backend + frontend без проверок.
+- `mise run dev` — backend + frontend.
+- `mise run deps` — установка зависимостей (backend + frontend).
+
+## Стек
+- backend/ — ASP.NET Core (.NET 10), minimal API.
+- frontend/ — Angular 22, Vitest, ESLint + angular-eslint, Prettier.
+
+## Границы
+- Сгенерированные файлы не редактировать руками (список — в отчёте).
+- Правила линтера не отключать. Исключение — узкое (путь + правило),
+  с причиной и решением человека.
+
+## Коммиты
+Conventional Commits: `<type>(<scope>): <summary>`.
+type: feat | fix | refactor | test | docs | chore | ci | build | perf.
+Пример: `feat(backend): add health endpoint`.
+Сообщения проверяет commitlint (pre-commit и CI).
+```
+
+3. `agnix --strict` (Волна 2) линтит сам `AGENTS.md`.
+
+### Шаг 8. Приёмка Волны 1
+
+- [ ] `dotnet build -warnaserror` — 0 предупреждений.
+- [ ] `dotnet test --filter Category=Smoke` — зелёный (тесты находятся через `Backend.sln`).
+- [ ] `ng build` — успешно; `ng test --no-watch` — зелёный.
+- [ ] `curl -f localhost:5000/health` → 200.
+- [ ] `curl -f localhost:4200` → 200 (через `ng serve`).
+- [ ] `mise run check` — зелёный на чистом клоне
+      (`rm -rf frontend/node_modules backend/obj backend/tests/Backend.Tests/obj`).
+- [ ] CI `ci.yml` зелёный на push.
+- [ ] `mise run check` умеет падать (см. чек-лист ниже).
+
+---
+
+## 6. Волна 2 — дешёвые кросс-каттинги из dev-quality-gates
+
+Всё это — после зелёной Волны 1, отдельными коммитами.
+
+| Инструмент | Работа | Файлы |
+|---|---|---|
+| hk | git hooks: pre-commit (staged), pre-push (весь `check`) | `hk.pkl`, `mise.toml` (`hk` в `[tools]`) |
+| betterleaks | секреты в staged/истории/PR | `.betterleaks.toml` (gitleaks-правила), пин `v1.9.0` (v2 — RC) |
+| jactionlint | линт workflow + `dependabot.yml`, пины SHA (`--online`) | `ci.yml`, `dependabot.yml` |
+| Dependabot | npm / nuget / github-actions + `cooldown` | `.github/dependabot.yml` |
+| commitlint | Conventional Commits | `commitlint.config.mjs`, `@commitlint/cli` + `config-conventional` |
+| Stylelint | CSS/SCSS | `frontend/.stylelintrc.json` |
+| rumdl | Markdown (README) | `.rumdl.toml` |
+| typos | опечатки | `_typos.toml` |
+| agnix | линт `AGENTS.md` | `AGENTS.md` |
+| OSV-Scanner | уязвимости в lockfile'ах, по расписанию | `osv-scanner.toml`, `.github/workflows/security.yml` |
+
+`hk.pkl` (hk 2.14.0) — только актуальный синтаксис, не копировать старые
+примеры с `local linters = new Mapping`:
+
+```pkl
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+steps {
+  ["prettier"] = Builtins.prettier
+  ["eslint"] = Builtins.eslint
+  ["typos"] = Builtins.typos
+}
+```
+
+`.github/dependabot.yml`:
+
+```yaml
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      minor-and-patch: { update-types: ["minor", "patch"] }
+  - package-ecosystem: nuget
+    directory: /backend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+```
+
+`commitlint.config.mjs`:
+
+```js
+export default { extends: ['@commitlint/config-conventional'] };
+```
+
+CI-проверка диапазона (после `mise run check`):
+
+```bash
+npx commitlint --from "origin/${GITHUB_BASE_REF:-main}" --to HEAD
+```
+
+Три уровня хуков:
+
+| Уровень | Что | Команда |
+|---|---|---|
+| pre-commit | Prettier на staged, ESLint на staged, betterleaks staged, `dotnet format --include`, typos, commitlint | `hk run pre-commit` |
+| pre-push | весь `check` | `mise run check` |
+| CI | `mise run check` + commitlint + OSV + jactionlint | `mise run check` |
+
+---
+
+## 7. Волна 3 — когда появится материал
+
+| Инструмент | Когда | Ограничение |
+|---|---|---|
+| `mise daemons` (postgres/backend/frontend) | когда нужен локальный e2e | `experimental = true`, pitchfork ≥ 2.25, пин версии |
+| Playwright + axe-core | когда есть e2e | MPL-2.0, часть WCAG |
+| vacuum | когда появится `openapi.yaml` из TypeSpec | совместимость со Spectral ограничена |
+| oasdiff | когда появится API-контракт | подкоманда: `oasdiff breaking base.yaml rev.yaml` |
+| diff-cover | когда появятся тесты с coverage | нужен lcov/Cobertura |
+| Knip | когда фронтенд разрастётся | только `--dependencies` |
+| dependency-cruiser | когда появятся слои | только `no-circular`/запреты |
+| StrykerJS | когда тесты станут осмысленными | changed-files, пустой `--mutate` = exit 1 |
+| squawk | когда появятся SQL-миграции | PostgreSQL only |
+| TypeSpec + generated-code gate | когда появится `api/` | `mise run generate && git diff --exit-code` |
+
+### Daemons (черновик)
+
+```toml
+[settings]
+experimental = true
+
+[tools]
+pitchfork = "2.36"        # точная версия фиксируется в mise.lock
+
+[daemons.postgres]
+preset = "postgres"
+version = "18"
+port = { auto = true, base = 5432 }
+
+[daemons.backend]
+run = "exec dotnet watch run --project backend/Backend.csproj --no-launch-profile --urls http://localhost:5000"
+ready_port = 5000
+depends = ["postgres"]
+
+[daemons.frontend]
+run = "exec npm start --prefix frontend -- --proxy-config proxy.conf.json"
+ready_port = 4200
+```
+
+- `mise daemons start|stop|restart|status|logs|tui`, `mise daemons ls --json`.
+- `auto = ["start", "stop"]` требует активированного шелла; тогда
+  `experimental = true` ставить **глобально** (`mise settings experimental=true`),
+  иначе `stop` не сработает при выходе из проекта.
+- В CI daemons не нужны: Postgres — `services:`, фронтенд — Playwright `webServer`.
+
+---
+
+## 8. Что не берём и почему
+
+| Инструмент | Причина |
+|---|---|
+| Oxlint + oxfmt | не линтят Angular-шаблоны |
+| `tsc --noEmit` как единственный type-check | не проверяет шаблоны; `ng build` строже |
+| size-limit | дублирует Angular budgets |
+| syncpack | один npm-пакет |
+| Trivy / Grype / Hadolint | нет Dockerfile/образов; Trivy был скомпрометирован в 2026 |
+| TFLint / Kubeconform / ansible-lint | нет Terraform/K8s/Ansible |
+| sqruff | нет SQL (вернётся вместе со squawk) |
+| Conftest / easement / schemalens / database_consistency | нет своих policy, Go-моделей, ActiveRecord |
+| publint / arethetypeswrong | ничего не публикуем |
+| lychee | мало ссылок, зависимость от сети — позже |
+| mise hooks `enter`/`cd` | побочные эффекты на каждый вход в каталог |
+| Renovate | для GitHub-only достаточно Dependabot (решение пользователя) |
+
+---
+
+## 9. Проверка, что гейты умеют падать (пункт 7 ТЗ)
+
+На скретч-ветке по одному слому, после каждого — revert:
+
+- [ ] Prettier: неформатированный `.ts` → `frontend:format` красный.
+- [ ] angular-eslint: `any` или нарушение template-правила → `ng lint` красный.
+- [ ] .NET analyzers: предупреждение компилятора → `dotnet build -warnaserror` красный.
+- [ ] `dotnet format`: съехавший отступ → `--verify-no-changes` красный.
+- [ ] xUnit smoke: удалить `/health` → тест красный.
+- [ ] Vitest smoke: сломать рендер компонента → тест красный.
+- [ ] betterleaks: фейковый `API_KEY=...` → красный.
+- [ ] commitlint: `update stuff` → красный.
+- [ ] jactionlint: `uses: actions/checkout@main` → красный.
+- [ ] OSV: подложить lockfile с известной уязвимостью (или дождаться реальной) → красный.
+
+Результат зафиксировать в отчёте: что проверено, что не удалось проверить
+(например, из-за сети/токена/БД).
+
+---
+
+## 10. Риски и подводные камни
+
+1. **.NET и общий `DOTNET_ROOT`.** mise ставит все SDK в один корень; `dotnet`
+   сам выбирает SDK. Версию фиксировать `backend/global.json`, а не только
+   `mise.toml`. Настройку `idiomatic_version_file_enable_tools = ["dotnet"]`
+   держать в `[settings]` `mise.toml`, а не в `mise.local.toml` (он gitignored).
+2. **`AnalysisLevel`.** Без пина обновление SDK может добавить правила и
+   сломать сборку.
+3. **`--no-build` и параллельные `depends`.** Цепочку «сборка → тест» задавать
+   явно, иначе гонка.
+4. **`[env]` коммитится.** Секреты — только `.env` + `_.file`, и только когда
+   они появятся (Волна 3). Отсутствующий `.env` ломает команды на чистом клоне.
+5. **`mise.lock`.** Без него CI тянет версии заново; с ним — `mise install --locked`
+   автоматически через `mise-action`.
+6. **`experimental = true`** (daemons) — API может меняться в любом релизе;
+   пиновать mise и pitchfork.
+7. **Сгенерированные файлы.** Исключать из линта/формата узко, с причиной;
+   проверять `git diff --exit-code` после генерации.
+8. **`hexlet-check.yml`** — не редактировать, не переименовывать, не удалять.
+9. **Node/Angular версии.** Зафиксированы: Node 24 (LTS) по `engines` Angular 22.
+10. **`ng lint`** появляется только после `ng add @angular-eslint/schematics`.
+11. **`NuGetAudit` + `TreatWarningsAsErrors`.** Свежий шаблон тянет
+    `coverlet.collector 6.0.4`; если появится NU1902/NU1903, сборка упадёт на
+    пустом месте. Запасной вариант — `NuGetAuditMode=direct` и обновить пакет,
+    а не глушить правило.
+12. **Анализаторы на тестовом проекте.** `Directory.Build.props` из `backend/`
+    распространяется и на `tests/`; `Health_endpoint_returns_ok` может получить
+    CA1707 (подчёркивания). Запасной вариант — `backend/tests/Directory.Build.props`
+    с узким `NoWarn` и комментарием, а не отключение анализаторов целиком.
+13. **Локальный SDK 11 vs `global.json`.** Пока `mise install` не выполнен,
+    голый `dotnet` скажет «SDK 10 не найден» — это ожидаемо, все команды через
+    `mise run` / `mise exec`.
+14. **`frontend:build` и `frontend:test` параллельно** пишут в `.angular/cache`.
+    Обычно ок; если появится флейк в CI — добавить `frontend:test` зависимость
+    от `frontend:build`.
+15. **Prettier ignore.** `.prettierignore` ищется в текущем каталоге, поэтому
+    для задачи с `dir = "frontend"` нужен `frontend/.prettierignore`.
+
+---
+
+## 11. Шпаргалка команд
+
+```bash
+# окружение
+mise trust
+mise install
+mise lock --platform linux-x64,macos-arm64
+
+# разработка
+mise run deps
+mise run dev
+mise run build        # backend + frontend без проверок
+
+# проверки
+mise run check
+mise run fix
+
+# отдельно
+dotnet format --verify-no-changes
+dotnet build -warnaserror
+dotnet test --filter Category=Smoke
+npx ng lint
+npx prettier --check .
+npx ng build
+npx ng test --no-watch --no-progress
+
+# daemons (Волна 3)
+mise daemons start
+mise daemons status
+mise daemons logs
+mise daemons stop
+```
+
+---
+
+## 12. Вопросы, закрытые перед реализацией
+
+| Вопрос | Ответ |
+|---|---|
+| Node для Angular 22 | `engines`: `^22.22.3 \|\| ^24.15.0 \|\| >=26.0.0` → `node = "24"` |
+| .NET SDK | 10.0.404 (runtime 10.0.15); локально стоит 11.0.100 → нужен `mise install` |
+| `sources`/`outputs` в hk-хуке | Работают: хук запускает задачу через `mise run` |
+| Синтаксис `hk.pkl` | hk 2.14.0: `amends "hk:/Config.pkl"`, `import "hk:/Builtins.pkl"`, top-level `steps` |
+| `oasdiff breaking` | Это подкоманда: `oasdiff breaking base.yaml rev.yaml` |
+| Coverage у Vitest | `coverageThresholds` в `angular.json`, при провале exit code ≠ 0 |
+| `mise run build` | Нужен, добавлен в `mise.toml` |
+
+Осталось проверить на практике в Волне 3: точные флаги `diff-cover`,
+`oasdiff` и поведение coverage на реальном коде.
+
+## 13. Definition of Done (Волна 1)
+
+- [ ] `backend/` собирается, `/health` отвечает 200.
+- [ ] `backend/Backend.sln` объединяет `Backend` и `Backend.Tests`; `dotnet test`
+      находит тесты без явного указания проекта.
+- [ ] `frontend/` собирается, открывается на `:4200`, проксирует `/api`.
+- [ ] По одному дымовому тесту на бэкенд и фронтенд, оба в `check`.
+- [ ] Линтеры подключены и падают на нарушениях.
+- [ ] `mise run check` — одна команда, зелёная на чистом клоне.
+- [ ] `mise run build` собирает обе части без проверок.
+- [ ] `.github/workflows/ci.yml` вызывает `mise run check` на каждый push.
+- [ ] `hexlet-check.yml` не изменён.
+- [ ] `mise.toml`, `mise.lock`, `global.json`, `Directory.Build.props` в репозитории.
+- [ ] `AGENTS.md` сгенерирован через `/init`, сокращён, содержит правило коммитов.
+- [ ] Отчёт: что добавлено, что оставлено, что пропущено и почему, что не удалось проверить.
