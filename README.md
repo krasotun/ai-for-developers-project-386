@@ -10,10 +10,11 @@
 
 ## Стек
 
-- TypeSpec → OpenAPI 3.0
-- Angular 22 (SDK генерируется из OpenAPI)
-- ASP.NET Core (.NET 10)
-- PostgreSQL
+- Angular 22, Node.js 24, Vitest
+- ASP.NET Core (.NET 10), xUnit
+- mise, hk, GitHub Actions
+
+TypeSpec → OpenAPI 3.0 и PostgreSQL запланированы для следующих этапов.
 
 ## Установка
 
@@ -27,9 +28,9 @@ mise install --locked
 mise exec -- hk install --mise
 ```
 
-Команда `mise install --locked` установит .NET SDK и Node.js по версиям
-и инструменты проверок из `mise.lock`, затем установит зависимости проекта.
-Последняя команда включает Git-хуки в текущем клоне.
+Команда `mise install --locked` установит инструменты из `mise.lock`, затем
+зависимости проекта через хук `postinstall`. Последняя команда активирует
+Git-хуки в текущем клоне.
 
 ## Использование
 
@@ -41,8 +42,8 @@ mise exec -- hk install --mise
 mise run dev
 ```
 
-- Фронтенд: порт `4200`.
-- API: порт `5248`.
+- Фронтенд: <http://localhost:4200>.
+- Проверка API: <http://localhost:5248/health>.
 
 ### Проверки
 
@@ -53,9 +54,11 @@ mise run dev
 mise run check
 ```
 
-При коммите Git проверяет подготовленные файлы и сообщение, перед push
-запускает `mise run check`. В GitHub Actions дополнительно проверяются
-workflow, конфигурация Dependabot, сообщения коммитов и история на секреты.
+Полный состав задач содержится в `mise.toml`. При коммите Git проверяет
+подготовленные файлы и сообщение, перед push запускает `mise run check`.
+В GitHub Actions дополнительно проверяются workflow, конфигурация Dependabot,
+сообщения коммитов и история на секреты. Dependabot еженедельно предлагает
+обновления npm, NuGet и GitHub Actions с задержкой семь дней.
 
 OSV-Scanner проверяет `frontend/package-lock.json` отдельно: по понедельникам
 и вручную через **Actions → security → Run workflow**. Локальный запуск:
@@ -64,6 +67,8 @@ OSV-Scanner проверяет `frontend/package-lock.json` отдельно: п
 mise exec -- osv-scanner scan source --config=osv-scanner.toml \
   --lockfile=frontend/package-lock.json
 ```
+
+Результаты приёмки инструментов качества: [docs/wave-2.md](docs/wave-2.md).
 
 ### Целевой сценарий бронирования
 

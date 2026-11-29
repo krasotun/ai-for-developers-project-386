@@ -2,7 +2,7 @@
 
 ## Команды из корня
 
-- На чистом клоне: `mise trust`, затем `mise install --locked`; хук `postinstall` запускает установку зависимостей.
+- На чистом клоне: `mise trust`, затем `mise install --locked` (устанавливает зависимости через `postinstall`) и `mise exec -- hk install --mise` (активирует Git-хуки).
 - `mise run check` — обязательная проверка перед завершением изменения; CI запускает ту же команду.
 - `mise run deps` — установка зависимостей бэкенда и фронтенда.
 - `mise run build` — сборка обеих частей без отдельного запуска линтеров и тестов.
@@ -19,15 +19,14 @@
 
 ## Сгенерированные файлы
 
-- `.github/workflows/hexlet-check.yml` управляется Хекслетом: не редактируй, не переименовывай и не удаляй его.
+- `.github/workflows/hexlet-check.yml` управляется Хекслетом: не редактируй, не переименовывай и не удаляй его. В `.github/jactionlint.yaml` для него разрешено исключение только из `unpinned-uses`.
 - Обновляй `mise.lock` через `mise lock --platform linux-x64,macos-arm64`, а `frontend/package-lock.json` — через npm из `frontend/`.
 - Артефакты сборки и кэши (`bin/`, `obj/`, `dist/`, `.angular/`) пересоздавай штатными командами.
 
 ## Коммиты
 
-- После установки зависимостей активируй хуки: `mise exec -- hk install --mise`.
 - `pre-commit` проверяет индекс (Prettier, ESLint, .NET, typos и секреты). Повтор: `git hook run pre-commit`.
-- `commit-msg` проверяет сообщение. Повтор: `git hook run commit-msg -- "$(git rev-parse --git-path COMMIT_EDITMSG)"`. Перед push выполняется полный `mise run check`.
-- Формат Conventional Commits: `<type>(<scope>): <summary>`.
-- Типы: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`.
+- `commit-msg` проверяет сообщение. Повтор: `git hook run commit-msg -- "$(git rev-parse --git-path COMMIT_EDITMSG)"`.
+- `pre-push` запускает полный `mise run check`.
+- Формат Conventional Commits: `<type>(<scope>): <summary>`; scope обязателен. Разрешённые типы перечислены в `frontend/commitlint.config.mjs`.
 - Пример: `feat(backend): add health endpoint`.
