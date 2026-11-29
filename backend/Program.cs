@@ -1,6 +1,7 @@
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddSingleton(TimeProvider.System);
 
 builder.Services.AddCors(o => o.AddPolicy("dev", p => p
     .WithOrigins("http://localhost:4200")
@@ -19,6 +20,8 @@ if (app.Environment.IsDevelopment())
 
 await MeetingTypes.MigrateAsync(app.Services.GetRequiredService<NpgsqlDataSource>());
 app.MapPost("/api/meeting-types", MeetingTypes.CreateAsync);
+app.MapGet("/api/meeting-types", MeetingTypes.ListAsync);
+app.MapGet("/api/meeting-types/{id}/slots", Availability.GetAsync);
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 

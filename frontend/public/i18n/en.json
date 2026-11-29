@@ -17,7 +17,13 @@
   },
   "booking": {
     "title": "Book a call",
-    "stub": "Call booking will live here. The page is under construction."
+    "minutes": "min",
+    "date": "Date",
+    "zone": "Time zone",
+    "emptyCatalog": "No meeting types yet.",
+    "emptyDay": "No free slots on this date.",
+    "failed": "Could not load the calendar.",
+    "selected": "Selected time"
   },
   "admin": {
     "title": "Admin",

@@ -53,6 +53,50 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/MeetingType'
+    get:
+      operationId: listMeetingTypes
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/MeetingType'
+  /api/meeting-types/{id}/slots:
+    get:
+      operationId: listSlots
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/RequiredText'
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SlotWindow'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                  - message
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - meeting_type_not_found
+                  message:
+                    type: string
 components:
   schemas:
     MeetingType:
@@ -77,3 +121,37 @@ components:
       type: string
       minLength: 1
       pattern: \S
+    Slot:
+      type: object
+      required:
+        - startsAt
+        - endsAt
+      properties:
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+    SlotWindow:
+      type: object
+      required:
+        - timeZone
+        - fromDate
+        - throughDate
+        - slots
+      properties:
+        timeZone:
+          type: string
+          enum:
+            - Europe/Moscow
+        fromDate:
+          type: string
+          format: date
+        throughDate:
+          type: string
+          format: date
+        slots:
+          type: array
+          items:
+            $ref: '#/components/schemas/Slot'

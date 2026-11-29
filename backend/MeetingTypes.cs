@@ -48,6 +48,18 @@ internal static class MeetingTypes
         return Results.Created((string?)null, data);
     }
 
+    internal static async Task<IResult> ListAsync(NpgsqlDataSource database, CancellationToken cancellationToken)
+    {
+        await using var command = database.CreateCommand("SELECT id, name, description, duration_minutes FROM meeting_types ORDER BY id");
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        List<MeetingType> types = [];
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            types.Add(new(reader.GetString(0), reader.GetString(1), reader.GetString(2), reader.GetInt32(3)));
+        }
+        return Results.Ok(types);
+    }
+
     private static bool ValidText(string? value) => !string.IsNullOrWhiteSpace(value) && !value.Contains('\0');
 
     private static IResult InvalidData() => Results.BadRequest(new

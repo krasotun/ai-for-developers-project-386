@@ -28,3 +28,25 @@ op createMeetingType(@body request: MeetingType):
   | { @statusCode status: 201; @body result: MeetingType; }
   | { @statusCode status: 400; @body error: ApiError<"invalid_data">; }
   | { @statusCode status: 409; @body error: ApiError<"meeting_type_exists">; };
+
+@route("/api/meeting-types")
+@get
+op listMeetingTypes(): MeetingType[];
+
+model Slot {
+  startsAt: offsetDateTime;
+  endsAt: offsetDateTime;
+}
+
+model SlotWindow {
+  timeZone: "Europe/Moscow";
+  fromDate: plainDate;
+  throughDate: plainDate;
+  slots: Slot[];
+}
+
+@route("/api/meeting-types/{id}/slots")
+@get
+op listSlots(@path id: RequiredText):
+  | { @statusCode status: 200; @body result: SlotWindow; }
+  | { @statusCode status: 404; @body error: ApiError<"meeting_type_not_found">; };

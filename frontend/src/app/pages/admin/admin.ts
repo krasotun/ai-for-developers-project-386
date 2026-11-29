@@ -3,12 +3,7 @@ import { Component, inject, signal } from '@angular/core';
 import { finalize } from 'rxjs';
 import { TranslatePipe } from '@ngx-translate/core';
 
-interface MeetingType {
-  id: string;
-  name: string;
-  description: string;
-  durationMinutes: number;
-}
+import { MeetingType } from '../../meeting-type';
 
 @Component({
   selector: 'app-admin',

@@ -1,2 +1,55 @@
 <h1>{{ 'booking.title' | translate }}</h1>
-<p>{{ 'booking.stub' | translate }}</p>
+@if (types.hasValue()) {
+  <ul>
+    @for (type of types.value(); track type.id) {
+      <li>
+        <button
+          type="button"
+          [attr.aria-pressed]="typeId() === type.id"
+          (click)="typeId.set(type.id)"
+        >
+          {{ type.name }}
+        </button>
+        {{ type.description }} — {{ type.durationMinutes }} {{ 'booking.minutes' | translate }}
+      </li>
+    } @empty {
+      <li>{{ 'booking.emptyCatalog' | translate }}</li>
+    }
+  </ul>
+}
+@if (types.error() || calendar.error()) {
+  <p role="alert">{{ 'booking.failed' | translate }}</p>
+}
+@if (calendar.hasValue()) {
+  <p>{{ 'booking.zone' | translate }}: {{ calendar.value().timeZone }}</p>
+  <label>
+    {{ 'booking.date' | translate }}
+    <select #picker (change)="date.set(picker.value)">
+      @for (day of dates(); track day) {
+        <option [value]="day" [selected]="day === date()">{{ day }}</option>
+      }
+    </select>
+  </label>
+  <ul>
+    @for (slot of slots(); track slot.startsAt) {
+      <li>
+        <button
+          type="button"
+          (click)="selected.set(slot)"
+          [attr.aria-pressed]="selected() === slot"
+        >
+          {{ slot.startsAt.slice(11, 16) }}–{{ slot.endsAt.slice(11, 16) }}
+        </button>
+      </li>
+    } @empty {
+      <li>{{ 'booking.emptyDay' | translate }}</li>
+    }
+  </ul>
+  @if (selected(); as slot) {
+    <p role="status">
+      {{ 'booking.selected' | translate }}: {{ date() }}, {{ slot.startsAt.slice(11, 16) }}–{{
+        slot.endsAt.slice(11, 16)
+      }}
+    </p>
+  }
+}
