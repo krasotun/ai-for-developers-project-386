@@ -507,36 +507,17 @@ mise.local.lock
 
 ### Шаг 6. GitHub Actions на каждый push
 
-`.github/workflows/ci.yml` (actions — на полный SHA, не на тег):
+**Статус: реализован.** `actionlint`, `mise install --locked` и
+`mise run check` прошли на чистой локальной копии.
 
-```yaml
-name: ci
+[`ci.yml`](.github/workflows/ci.yml) запускает `mise run check` на Ubuntu
+при каждом push в ветку и при pull request. Оба экшена закреплены полными SHA,
+для будущего commitlint загружается полная история (`fetch-depth: 0`).
 
-on:
-  push:
-    branches: ['**']
-  pull_request:
-
-permissions:
-  contents: read
-
-jobs:
-  check:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@<SHA>   # v7
-        with:
-          fetch-depth: 0               # нужно для commitlint (Волна 2)
-      - uses: jdx/mise-action@<SHA>    # v5; сам ставит инструменты из mise.toml
-        with:
-          version: 2026.11.0           # пин самой mise, иначе CI обновится сам
-          cache: true
-      - run: mise run check
-```
-
-`mise.lock` в репозитории → `mise-action` сам выполняет
-`mise install --locked`. Трастовать конфиг в CI не нужно: mise в CI-окружении
-доверяет конфигам автоматически.
+В CI закреплена mise `2026.11.14`: версия `2026.11.0` не читает текущий
+`mise.lock` формата 4. `mise-action` автоматически выполняет
+`mise install --locked` и кэширует инструменты. Если обновление mise меняет
+формат lock-файла, обновляйте пин CI вместе с `mise.lock`.
 
 `hexlet-check.yml` не трогаем — он остаётся отдельным workflow.
 
@@ -586,6 +567,16 @@ type: feat | fix | refactor | test | docs | chore | ci | build | perf.
 - [x] `mise run check` — зелёный на чистой копии без локальных зависимостей.
 - [ ] CI `ci.yml` зелёный на push.
 - [ ] `mise run check` умеет падать (см. чек-лист ниже).
+
+### Шаг 9. Обновление корневого `README.md`
+
+- В разделе «Установка» указать, что нужен mise, и привести команды от
+  клонирования до установки: `git clone`, `cd`, `mise trust`,
+  `mise install --locked`.
+- В разделе «Использование» описать `mise run dev`, адрес фронтенда
+  `http://localhost:4200`, проверку API по `http://localhost:5248/health`
+  и запуск всех проверок через `mise run check`.
+- Пройти инструкцию из `README.md` на чистом клоне.
 
 ---
 
@@ -848,8 +839,9 @@ mise daemons stop
 - [ ] Линтеры подключены и падают на нарушениях.
 - [x] `mise run check` — одна команда, зелёная на чистой копии проекта.
 - [x] `mise run build` собирает обе части без линтинга и тестов.
-- [ ] `.github/workflows/ci.yml` вызывает `mise run check` на каждый push.
-- [ ] `hexlet-check.yml` не изменён.
+- [x] `.github/workflows/ci.yml` вызывает `mise run check` на каждый push в ветку.
+- [x] `hexlet-check.yml` не изменён.
 - [x] `mise.toml`, `mise.lock`, `global.json`, `Directory.Build.props` в репозитории.
 - [ ] `AGENTS.md` сгенерирован через `/init`, сокращён, содержит правило коммитов.
+- [ ] В `README.md` описаны установка, локальный запуск и проверки; инструкция проверена на чистом клоне.
 - [ ] Отчёт: что добавлено, что оставлено, что пропущено и почему, что не удалось проверить.
