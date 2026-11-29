@@ -559,6 +559,10 @@ type: feat | fix | refactor | test | docs | chore | ci | build | perf.
 
 ### Шаг 8. Приёмка Волны 1
 
+**Статус: выполнен.** Проверки повторены 2026-11-29 на чистой рабочей
+копии `0ddf4e3`. [CI на push этого коммита](https://github.com/krasotun/ai-for-developers-project-386/actions/runs/46262739104)
+прошёл успешно.
+
 - [x] `dotnet build -warnaserror` — 0 предупреждений.
 - [x] `dotnet test --filter Category=Smoke` — зелёный (тесты находятся через `Backend.sln`).
 - [x] `ng build` — успешно.
@@ -568,7 +572,8 @@ type: feat | fix | refactor | test | docs | chore | ci | build | perf.
 - [x] `/health` с `Origin: http://localhost:4200` → 200 с разрешающим заголовком CORS.
 - [x] `mise run check` — зелёный на чистой копии без локальных зависимостей.
 - [x] CI `ci.yml` зелёный на push.
-- [ ] `mise run check` умеет падать (см. чек-лист ниже).
+- [x] `mise run check` завершился с ненулевым кодом во всех шести сценариях
+      Волны 1 (см. чек-лист ниже).
 
 ### Шаг 9. Обновление корневого `README.md`
 
@@ -724,14 +729,19 @@ ready_port = 4200
 
 ## 9. Проверка, что гейты умеют падать (пункт 7 ТЗ)
 
-На скретч-ветке по одному слому, после каждого — revert:
+На временной ветке по одному нарушению; после каждого исходный файл восстановлен.
 
-- [x] Prettier: неформатированный `.ts` → `frontend:format` красный.
-- [ ] angular-eslint: `any` или нарушение template-правила → `ng lint` красный.
-- [ ] .NET analyzers: предупреждение компилятора → `dotnet build -warnaserror` красный.
-- [ ] `dotnet format`: съехавший отступ → `--verify-no-changes` красный.
-- [ ] xUnit smoke: удалить `/health` → тест красный.
-- [ ] Vitest smoke: сломать рендер компонента → тест красный.
+Волна 1 — для каждого нарушения запускался полный `mise run check`:
+
+- [x] Prettier: лишние пробелы в `.ts` → `frontend:format`, код 1.
+- [x] angular-eslint: `<img>` без `alt` → `frontend:lint`, `@angular-eslint/template/alt-text`, код 1.
+- [x] .NET: неиспользуемая локальная переменная → `backend:build`, `CS0219` как ошибка, код 1.
+- [x] `dotnet format`: неверный отступ → `backend:lint`, `WHITESPACE`, код 2.
+- [x] xUnit smoke: удалён `/health` → `backend:smoke`, `404` вместо `200`, код 1.
+- [x] Vitest smoke: изменён текст `<h1>` → `frontend:test`, несовпадение заголовка, код 1.
+
+Волна 2 — проверки после подключения соответствующих инструментов:
+
 - [ ] betterleaks: фейковый `API_KEY=...` → красный.
 - [ ] commitlint: `update stuff` → красный.
 - [ ] jactionlint: `uses: actions/checkout@main` → красный.
@@ -838,7 +848,7 @@ mise daemons stop
       находит тесты без явного указания проекта.
 - [x] `frontend/` собирается и открывается на `:4200`; бэкенд на `:5248` разрешает CORS для этого адреса.
 - [x] По одному дымовому тесту на бэкенд и фронтенд, оба в `check`.
-- [ ] Линтеры подключены и падают на нарушениях.
+- [x] Линтеры подключены и падают на нарушениях.
 - [x] `mise run check` — одна команда, зелёная на чистой копии проекта.
 - [x] `mise run build` собирает обе части без линтинга и тестов.
 - [x] `.github/workflows/ci.yml` вызывает `mise run check` на каждый push в ветку.
