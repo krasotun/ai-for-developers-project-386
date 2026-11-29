@@ -1,0 +1,26 @@
+{
+  "header": {
+    "booking": "Book a call",
+    "admin": "Admin"
+  },
+  "home": {
+    "badge": "Quick call booking",
+    "title": "Calendar",
+    "lead": "Book a meeting in a minute: pick an event type and a time that works for you.",
+    "cta": "Book a call",
+    "featuresTitle": "Features",
+    "features": {
+      "choose": "Choose an event type and a convenient time.",
+      "confirm": "Fast booking with confirmation and additional notes.",
+      "manage": "Manage meeting types and see upcoming bookings in the admin area."
+    }
+  },
+  "booking": {
+    "title": "Book a call",
+    "stub": "Call booking will live here. The page is under construction."
+  },
+  "admin": {
+    "title": "Admin",
+    "stub": "The admin area will live here: meeting types and upcoming bookings. The page is under construction."
+  }
+}
