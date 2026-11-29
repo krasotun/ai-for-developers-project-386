@@ -133,6 +133,8 @@ Oxlint/oxfmt для Angular не подходят как единственны�
 
 ### Шаг 1. Скаффолд бэкенда
 
+**Статус: выполнен.**
+
 > Команды выполнять через `mise run` / `mise exec`: локально стоит SDK 11, а
 > `global.json` ниже разрешит только 10.x. `mise trust` — после того, как
 > появится `mise.toml` (шаг 4).
@@ -593,7 +595,7 @@ type: feat | fix | refactor | test | docs | chore | ci | build | perf.
 
 ### Шаг 8. Приёмка Волны 1
 
-- [ ] `dotnet build -warnaserror` — 0 предупреждений.
+- [x] `dotnet build -warnaserror` — 0 предупреждений.
 - [ ] `dotnet test --filter Category=Smoke` — зелёный (тесты находятся через `Backend.sln`).
 - [ ] `ng build` — успешно; `ng test --no-watch` — зелёный.
 - [ ] `curl -f localhost:5000/health` → 200.
@@ -857,8 +859,8 @@ mise daemons stop
 
 ## 13. Definition of Done (Волна 1)
 
-- [ ] `backend/` собирается, `/health` отвечает 200.
-- [ ] `backend/Backend.sln` объединяет `Backend` и `Backend.Tests`; `dotnet test`
+- [x] `backend/` собирается, `/health` отвечает 200.
+- [x] `backend/Backend.sln` объединяет `Backend` и `Backend.Tests`; `dotnet test`
       находит тесты без явного указания проекта.
 - [ ] `frontend/` собирается, открывается на `:4200`, проксирует `/api`.
 - [ ] По одному дымовому тесту на бэкенд и фронтенд, оба в `check`.
