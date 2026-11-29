@@ -21,6 +21,15 @@
   },
   "admin": {
     "title": "Admin",
-    "stub": "The admin area will live here: meeting types and upcoming bookings. The page is under construction."
+    "profile": "Profile: calendar owner",
+    "id": "Identifier",
+    "name": "Name",
+    "description": "Description",
+    "duration": "Duration (minutes)",
+    "create": "Create meeting type",
+    "saved": "Created meeting type “{{name}}” — {{minutes}} min.",
+    "duplicate": "This identifier is already in use. Choose another.",
+    "invalid": "Complete all fields and enter a positive whole number of minutes.",
+    "failed": "Could not save the meeting type. Please try again."
   }
 }

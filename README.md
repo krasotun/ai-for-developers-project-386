@@ -11,10 +11,9 @@
 ## Стек
 
 - Angular 22, Node.js 24, Vitest
-- ASP.NET Core (.NET 10), xUnit
+- ASP.NET Core (.NET 10), xUnit, PostgreSQL 18
+- TypeSpec → OpenAPI 3.0
 - mise, hk, GitHub Actions
-
-TypeSpec → OpenAPI 3.0 и PostgreSQL запланированы для следующих этапов.
 
 ## Установка
 
@@ -36,16 +35,25 @@ Git-хуки в текущем клоне.
 
 ### Локальный запуск
 
-Из корня репозитория запустите фронтенд и API:
+Из корня репозитория запустите PostgreSQL (Docker Compose), затем фронтенд и API:
 
 ```bash
+docker compose up -d --wait
 mise run dev
 ```
 
 - Фронтенд: <http://localhost:4200>.
+- Админка: <http://localhost:4200/admin>.
 - Проверка API: <http://localhost:5248/health>.
 
+Данные сохраняются в томе PostgreSQL; API применяет миграцию при запуске.
+Для другой базы задайте строку подключения `ConnectionStrings__Calendar`.
+
 ### Проверки
+
+HTTP-тесты создают и удаляют отдельные базы PostgreSQL. Запустите PostgreSQL
+командой выше или задайте `CALENDAR_TEST_POSTGRES` (строка подключения к
+служебной базе с правом `CREATEDB`).
 
 Чтобы запустить сборку, линтеры и тесты обеих частей проекта, выполните
 из корня репозитория:
@@ -53,6 +61,9 @@ mise run dev
 ```bash
 mise run check
 ```
+
+Контракт описан в `api/main.tsp`. `mise run generate` обновляет
+`api/openapi.yaml`; `mise run check` сравнивает его с результатом генерации.
 
 Полный состав задач содержится в `mise.toml`. При коммите Git проверяет
 подготовленные файлы и сообщение, перед push запускает `mise run check`.

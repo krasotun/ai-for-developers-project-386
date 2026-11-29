@@ -3,13 +3,14 @@ using Microsoft.AspNetCore.Mvc.Testing;
 
 namespace Backend.Tests;
 
-public class SmokeTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public class SmokeTests(CalendarDatabase database)
+    : IClassFixture<CalendarDatabase>
 {
     [Fact]
     [Trait("Category", "Smoke")]
     public async Task HealthEndpointReturnsOk()
     {
+        await using var factory = database.StartServer();
         using var client = factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,

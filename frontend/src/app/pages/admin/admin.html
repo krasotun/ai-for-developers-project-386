@@ -1,2 +1,30 @@
 <h1>{{ 'admin.title' | translate }}</h1>
-<p>{{ 'admin.stub' | translate }}</p>
+<p>{{ 'admin.profile' | translate }}</p>
+<form #form (submit)="create($event, form)">
+  <p>
+    <label>{{ 'admin.id' | translate }} <input name="id" required /></label>
+  </p>
+  <p>
+    <label>{{ 'admin.name' | translate }} <input name="name" required /></label>
+  </p>
+  <p>
+    <label
+      >{{ 'admin.description' | translate }} <textarea name="description" required></textarea>
+    </label>
+  </p>
+  <p>
+    <label
+      >{{ 'admin.duration' | translate }}
+      <input name="durationMinutes" type="number" min="1" step="1" required
+    /></label>
+  </p>
+  <button [disabled]="saving()" type="submit">{{ 'admin.create' | translate }}</button>
+</form>
+@if (saved(); as type) {
+  <p role="status">
+    {{ 'admin.saved' | translate: { name: type.name, minutes: type.durationMinutes } }}
+  </p>
+}
+@if (error(); as message) {
+  <p role="alert">{{ message | translate }}</p>
+}

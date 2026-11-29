@@ -25,7 +25,7 @@ postinstall = { task = "deps" }
 
 # Dependencies
 [tasks.deps]
-depends = ["deps:backend", "deps:frontend"]
+depends = ["deps:backend", "deps:frontend", "deps:api"]
 
 [tasks."deps:backend"]
 dir = "backend"
@@ -42,9 +42,29 @@ sources = ["package.json", "package-lock.json"]
 outputs = ["node_modules/.package-lock.json"]
 run = "npm ci"
 
+[tasks."deps:api"]
+dir = "api"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+run = "npm ci"
+
+[tasks.generate]
+dir = "api"
+depends = ["deps:api"]
+run = "npx tsp compile main.tsp --warn-as-error"
+
+[tasks."check:contract"]
+dir = "api"
+depends = ["deps:api"]
+run = '''
+generated=$(mktemp -d "$PWD/.generated.XXXXXX")
+trap 'rm -rf "$generated"' EXIT
+npx tsp compile main.tsp --warn-as-error --output-dir "$generated" && diff -u openapi.yaml "$generated/openapi.yaml"
+'''
+
 # Checks
 [tasks.check]
-depends = ["check:backend", "check:frontend", "lint:markdown", "lint:typos", "lint:agents"]
+depends = ["check:contract", "check:backend", "check:frontend", "lint:markdown", "lint:typos", "lint:agents"]
 
 [tasks."lint:markdown"]
 run = "rumdl check README.md"
@@ -72,7 +92,7 @@ run = "dotnet format Backend.sln --verify-no-changes --no-restore"
 [tasks."backend:smoke"]
 dir = "backend"
 depends = ["backend:build"]
-run = "dotnet test Backend.sln --no-build --filter Category=Smoke"
+run = "dotnet test Backend.sln --no-build"
 
 [tasks."check:frontend"]
 depends = ["frontend:lint", "frontend:styles", "frontend:format", "frontend:build", "frontend:test"]
