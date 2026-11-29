@@ -507,8 +507,10 @@ mise.local.lock
 
 ### Шаг 6. GitHub Actions на каждый push
 
-**Статус: реализован.** `actionlint`, `mise install --locked` и
-`mise run check` прошли на чистой локальной копии.
+**Статус: выполнен.** `actionlint`, `mise install --locked` и
+`mise run check` прошли на чистой локальной копии. Первый
+[запуск CI на push](https://github.com/krasotun/ai-for-developers-project-386/actions/runs/46262637828)
+успешен.
 
 [`ci.yml`](.github/workflows/ci.yml) запускает `mise run check` на Ubuntu
 при каждом push в ветку и при pull request. Оба экшена закреплены полными SHA,
@@ -565,7 +567,7 @@ type: feat | fix | refactor | test | docs | chore | ci | build | perf.
 - [x] `curl -f localhost:4200` → 200 (через `ng serve`).
 - [x] `/health` с `Origin: http://localhost:4200` → 200 с разрешающим заголовком CORS.
 - [x] `mise run check` — зелёный на чистой копии без локальных зависимостей.
-- [ ] CI `ci.yml` зелёный на push.
+- [x] CI `ci.yml` зелёный на push.
 - [ ] `mise run check` умеет падать (см. чек-лист ниже).
 
 ### Шаг 9. Обновление корневого `README.md`
