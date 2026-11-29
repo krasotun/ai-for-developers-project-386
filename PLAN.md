@@ -117,7 +117,6 @@ Oxlint/oxfmt для Angular не подходят как единственны�
 ├── frontend/
 │   ├── package.json
 │   ├── angular.json
-│   ├── proxy.conf.json
 │   ├── eslint.config.js
 │   ├── .prettierignore
 │   ├── .stylelintrc.json      # Волна 2
@@ -254,52 +253,36 @@ npm i -D prettier
 Node фиксируем `24` в `mise.toml`: `engines` у Angular 22 —
 `^22.22.3 || ^24.15.0 || >=26.0.0`.
 
-`frontend/proxy.conf.json`:
-
-```json
-{
-  "^/api(/|\\?|$)": {
-    "target": "http://localhost:5000",
-    "secure": false,
-    "changeOrigin": true,
-    "pathRewrite": {
-      "^/api/?": "/"
-    }
-  }
-}
-```
-
-Прокси снимает префикс `/api`: Angular принимает `/api/health`, а бэкенд
-по-прежнему обслуживает `/health`.
-
-`frontend/angular.json` → `serve.options.proxyConfig: "proxy.conf.json"`.
-
+Angular обращается к бэкенду напрямую. Локальный адрес API хранится в
 `frontend/src/environments/environment.ts`:
 
 ```ts
 export const environment = {
   production: false,
-  apiBaseUrl: '/api',
+  apiBaseUrl: 'http://localhost:5248',
 };
 ```
 
-Проверка «открывается»:
+Профиль `http` в `backend/Properties/launchSettings.json` задаёт адрес
+`http://localhost:5248` и включает `Development`. В этом окружении бэкенд
+разрешает CORS для `http://localhost:4200`.
+
+Локальный запуск (в двух терминалах из корня репозитория):
 
 ```bash
-cd backend && dotnet run --no-launch-profile --urls http://localhost:5000   # отдельный терминал
-curl -f http://localhost:5000/health
-
+cd backend && dotnet run --launch-profile http
 cd frontend && npm start
-curl -f http://localhost:4200
-curl -f http://localhost:4200/api/health
 ```
 
-`--no-launch-profile` обязателен: иначе `dotnet run`/`dotnet watch` берут порты
-из `Properties/launchSettings.json` (обычно `https://localhost:7xxx`) и прокси
-на `localhost:5000` не работает.
+Проверка:
 
-Все три `curl` должны вернуть 200. Оба запроса к health должны вернуть
-`{"status":"ok"}`.
+```bash
+curl -f http://localhost:4200
+curl -fi -H 'Origin: http://localhost:4200' http://localhost:5248/health
+```
+
+Оба запроса должны вернуть 200. Ответ `/health` должен содержать
+`{"status":"ok"}` и заголовок `Access-Control-Allow-Origin: http://localhost:4200`.
 
 ### Шаг 3. Дымовые тесты
 
@@ -364,7 +347,6 @@ node = "24"
 
 [env]
 DOTNET_CLI_TELEMETRY_OPTOUT = "1"
-ASPNETCORE_ENVIRONMENT = "Development"
 # _.file = ".env"  # вернуть в Волне 3, когда появится Postgres:
 # секретов в Волне 1 нет, а отсутствующий .env на чистом клоне ломает команды
 
@@ -455,11 +437,11 @@ run = [{ tasks = ["backend:dev", "frontend:dev"] }]
 
 [tasks."backend:dev"]
 dir = "backend"
-run = "dotnet watch run --no-launch-profile --urls http://localhost:5000"
+run = "dotnet watch run --launch-profile http"
 
 [tasks."frontend:dev"]
 dir = "frontend"
-run = "npx ng serve --proxy-config proxy.conf.json"
+run = "npm start"
 ```
 
 Важные нюансы:
@@ -609,9 +591,9 @@ type: feat | fix | refactor | test | docs | chore | ci | build | perf.
 - [ ] `dotnet test --filter Category=Smoke` — зелёный (тесты находятся через `Backend.sln`).
 - [x] `ng build` — успешно.
 - [ ] `ng test --no-watch` — зелёный с дымовым тестом из шага 3.
-- [x] `curl -f localhost:5000/health` → 200.
+- [x] `curl -f localhost:5248/health` → 200.
 - [x] `curl -f localhost:4200` → 200 (через `ng serve`).
-- [x] `curl -f localhost:4200/api/health` → 200 через прокси.
+- [x] `/health` с `Origin: http://localhost:4200` → 200 с разрешающим заголовком CORS.
 - [ ] `mise run check` — зелёный на чистом клоне
       (`rm -rf frontend/node_modules backend/obj backend/tests/Backend.Tests/obj`).
 - [ ] CI `ci.yml` зелёный на push.
@@ -723,12 +705,12 @@ version = "18"
 port = { auto = true, base = 5432 }
 
 [daemons.backend]
-run = "exec dotnet watch run --project backend/Backend.csproj --no-launch-profile --urls http://localhost:5000"
-ready_port = 5000
+run = "exec dotnet watch run --project backend/Backend.csproj --launch-profile http"
+ready_port = 5248
 depends = ["postgres"]
 
 [daemons.frontend]
-run = "exec npm start --prefix frontend -- --proxy-config proxy.conf.json"
+run = "exec npm start --prefix frontend"
 ready_port = 4200
 ```
 
@@ -874,7 +856,7 @@ mise daemons stop
 - [x] `backend/` собирается, `/health` отвечает 200.
 - [x] `backend/Backend.sln` объединяет `Backend` и `Backend.Tests`; `dotnet test`
       находит тесты без явного указания проекта.
-- [x] `frontend/` собирается, открывается на `:4200`, проксирует `/api`.
+- [x] `frontend/` собирается и открывается на `:4200`; бэкенд на `:5248` разрешает CORS для этого адреса.
 - [ ] По одному дымовому тесту на бэкенд и фронтенд, оба в `check`.
 - [ ] Линтеры подключены и падают на нарушениях.
 - [ ] `mise run check` — одна команда, зелёная на чистом клоне.

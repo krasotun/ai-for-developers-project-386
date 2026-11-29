@@ -16,10 +16,10 @@ Once the server is running, open your browser and navigate to `http://localhost:
 To use the API, start ASP.NET Core from `backend/` in a separate terminal:
 
 ```bash
-dotnet run --no-launch-profile --urls http://localhost:5000
+dotnet run --launch-profile http
 ```
 
-The development server proxies `/api` requests to the backend and strips the prefix, so `http://localhost:4200/api/health` reaches `http://localhost:5000/health`.
+The `http` launch profile starts the backend in `Development` on `http://localhost:5248`. Angular's API base URL points directly to that address. The backend allows requests from `http://localhost:4200` via CORS in `Development`.
 
 ## Code scaffolding
 
