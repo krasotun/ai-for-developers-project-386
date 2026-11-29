@@ -460,12 +460,17 @@ lock-файла; результат коммитим, чтобы CI ставил
 
 ### Шаг 5. Prettier
 
+**Статус: выполнен.** `mise run check` прошёл; `frontend:format` падает на
+неформатированном TypeScript.
+
 Prettier уже поставлен в шаге 2 (`npm i -D prettier`). Корневой `.prettierrc`
 (Prettier ищет конфиг вверх по дереву, поэтому одного файла в корне достаточно):
 
 ```json
 { "singleQuote": true, "printWidth": 100 }
 ```
+
+Для `frontend/**/*.html` в корневом конфиге сохранён парсер `angular`.
 
 `frontend/.prettierignore` — обязателен: `--ignore-path` по умолчанию берётся
 из **текущего** каталога, а задача `frontend:format` запускается с
@@ -728,7 +733,7 @@ ready_port = 4200
 
 На скретч-ветке по одному слому, после каждого — revert:
 
-- [ ] Prettier: неформатированный `.ts` → `frontend:format` красный.
+- [x] Prettier: неформатированный `.ts` → `frontend:format` красный.
 - [ ] angular-eslint: `any` или нарушение template-правила → `ng lint` красный.
 - [ ] .NET analyzers: предупреждение компилятора → `dotnet build -warnaserror` красный.
 - [ ] `dotnet format`: съехавший отступ → `--verify-no-changes` красный.
