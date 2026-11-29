@@ -286,51 +286,20 @@ curl -fi -H 'Origin: http://localhost:4200' http://localhost:5248/health
 
 ### Шаг 3. Дымовые тесты
 
-Бэкенд — `backend/tests/Backend.Tests/SmokeTests.cs`:
+**Статус: выполнен.**
 
-```csharp
-using System.Net;
-using Microsoft.AspNetCore.Mvc.Testing;
+Бэкенд — `backend/tests/Backend.Tests/SmokeTests.cs`: xUnit запускает
+приложение через `WebApplicationFactory<Program>` и проверяет, что
+`GET /health` возвращает `200 OK` без перенаправления.
 
-public class SmokeTests : IClassFixture<WebApplicationFactory<Program>>
-{
-    private readonly HttpClient _client;
+Запуск из `backend/`: `dotnet test --filter Category=Smoke`. При переходе
+с xUnit v2 (VSTest) на v3 с Microsoft.Testing.Platform нужно проверить
+синтаксис фильтра.
 
-    public SmokeTests(WebApplicationFactory<Program> factory)
-        => _client = factory.CreateClient();
+Фронтенд — `frontend/src/app/app.spec.ts`: Vitest создаёт корневой
+компонент `App` через Angular `TestBed` и проверяет текст заголовка `<h1>`.
 
-    [Fact]
-    [Trait("Category", "Smoke")]
-    public async Task Health_endpoint_returns_ok()
-    {
-        var response = await _client.GetAsync("/health");
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-    }
-}
-```
-
-Запуск: `dotnet test --filter Category=Smoke`. Синтаксис работает, пока проект
-на xunit v2 (VSTest) — поэтому версия зафиксирована флагом
-`--xunit-version v2` в шаге 1. При переходе на v3 + Microsoft.Testing.Platform
-фильтр нужно проверить заново.
-
-Фронтенд — заменить дефолтный `app.spec.ts` на дымовой:
-
-```ts
-import { TestBed } from '@angular/core/testing';
-import { AppComponent } from './app.component';
-
-describe('AppComponent (smoke)', () => {
-  it('создаётся и рендерит заголовок', async () => {
-    await TestBed.configureTestingModule({ imports: [AppComponent] }).compileComponents();
-    const fixture = TestBed.createComponent(AppComponent);
-    fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toBeTruthy();
-  });
-});
-```
-
-Запуск: `ng test --no-watch --no-progress`.
+Запуск из `frontend/`: `npm test -- --no-watch --no-progress`.
 
 ### Шаг 4. `mise.toml`
 
@@ -588,9 +557,9 @@ type: feat | fix | refactor | test | docs | chore | ci | build | perf.
 ### Шаг 8. Приёмка Волны 1
 
 - [x] `dotnet build -warnaserror` — 0 предупреждений.
-- [ ] `dotnet test --filter Category=Smoke` — зелёный (тесты находятся через `Backend.sln`).
+- [x] `dotnet test --filter Category=Smoke` — зелёный (тесты находятся через `Backend.sln`).
 - [x] `ng build` — успешно.
-- [ ] `ng test --no-watch` — зелёный с дымовым тестом из шага 3.
+- [x] `ng test --no-watch` — зелёный с дымовым тестом из шага 3.
 - [x] `curl -f localhost:5248/health` → 200.
 - [x] `curl -f localhost:4200` → 200 (через `ng serve`).
 - [x] `/health` с `Origin: http://localhost:4200` → 200 с разрешающим заголовком CORS.
