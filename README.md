@@ -20,12 +20,16 @@
 Установите [mise](https://mise.jdx.dev/getting-started.html), затем выполните:
 
 ```bash
+git clone https://github.com/krasotun/ai-for-developers-project-386.git
+cd ai-for-developers-project-386
 mise trust
 mise install --locked
+mise exec -- hk install --mise
 ```
 
 Команда `mise install --locked` установит .NET SDK и Node.js по версиям
-из `mise.lock` и запустит установку зависимостей проекта.
+и инструменты проверок из `mise.lock`, затем установит зависимости проекта.
+Последняя команда включает Git-хуки в текущем клоне.
 
 ## Использование
 
@@ -47,6 +51,18 @@ mise run dev
 
 ```bash
 mise run check
+```
+
+При коммите Git проверяет подготовленные файлы и сообщение, перед push
+запускает `mise run check`. В GitHub Actions дополнительно проверяются
+workflow, конфигурация Dependabot, сообщения коммитов и история на секреты.
+
+OSV-Scanner проверяет `frontend/package-lock.json` отдельно: по понедельникам
+и вручную через **Actions → security → Run workflow**. Локальный запуск:
+
+```bash
+mise exec -- osv-scanner scan source --config=osv-scanner.toml \
+  --lockfile=frontend/package-lock.json
 ```
 
 ### Целевой сценарий бронирования

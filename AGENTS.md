@@ -25,6 +25,9 @@
 
 ## Коммиты
 
+- После установки зависимостей активируй хуки: `mise exec -- hk install --mise`.
+- `pre-commit` проверяет индекс (Prettier, ESLint, .NET, typos и секреты). Повтор: `git hook run pre-commit`.
+- `commit-msg` проверяет сообщение. Повтор: `git hook run commit-msg -- "$(git rev-parse --git-path COMMIT_EDITMSG)"`. Перед push выполняется полный `mise run check`.
 - Формат Conventional Commits: `<type>(<scope>): <summary>`.
 - Типы: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`.
 - Пример: `feat(backend): add health endpoint`.
