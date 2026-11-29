@@ -1,3 +1,5 @@
-generated-files: report
-# Five existing findings in the workflow maintained by Hexlet.
-baseline: auto
+# Hexlet maintains this workflow; only its action pins are accepted.
+paths:
+  .github/workflows/hexlet-check.yml:
+    ignore:
+      - unpinned-uses
