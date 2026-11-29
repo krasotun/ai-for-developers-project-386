@@ -4,6 +4,72 @@ info:
   version: 0.0.0
 tags: []
 paths:
+  /api/bookings:
+    post:
+      operationId: createBooking
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Booking'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                  - message
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - invalid_data
+                      - invalid_start
+                  message:
+                    type: string
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                  - message
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - meeting_type_not_found
+                  message:
+                    type: string
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                  - message
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - slot_taken
+                  message:
+                    type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingRequest'
   /api/meeting-types:
     post:
       operationId: createMeetingType
@@ -99,6 +165,40 @@ paths:
                     type: string
 components:
   schemas:
+    Booking:
+      type: object
+      required:
+        - id
+        - meetingTypeId
+        - meetingTypeName
+        - startsAt
+        - endsAt
+      properties:
+        id:
+          type: string
+        meetingTypeId:
+          $ref: '#/components/schemas/RequiredText'
+        meetingTypeName:
+          type: string
+        startsAt:
+          type: string
+          format: date-time
+        endsAt:
+          type: string
+          format: date-time
+    BookingRequest:
+      type: object
+      required:
+        - meetingTypeId
+        - startsAt
+      properties:
+        meetingTypeId:
+          $ref: '#/components/schemas/RequiredText'
+        startsAt:
+          type: string
+          format: date-time
+      additionalProperties:
+        not: {}
     MeetingType:
       type: object
       required:

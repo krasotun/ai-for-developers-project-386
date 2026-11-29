@@ -19,6 +19,7 @@ if (app.Environment.IsDevelopment())
 }
 
 await MeetingTypes.MigrateAsync(app.Services.GetRequiredService<NpgsqlDataSource>());
+app.MapPost("/api/bookings", Bookings.CreateAsync);
 app.MapPost("/api/meeting-types", MeetingTypes.CreateAsync);
 app.MapGet("/api/meeting-types", MeetingTypes.ListAsync);
 app.MapGet("/api/meeting-types/{id}/slots", Availability.GetAsync);

@@ -50,3 +50,24 @@ model SlotWindow {
 op listSlots(@path id: RequiredText):
   | { @statusCode status: 200; @body result: SlotWindow; }
   | { @statusCode status: 404; @body error: ApiError<"meeting_type_not_found">; };
+
+model BookingRequest {
+  meetingTypeId: RequiredText;
+  startsAt: offsetDateTime;
+  ...Record<never>;
+}
+
+model Booking {
+  id: string;
+  meetingTypeId: RequiredText;
+  meetingTypeName: string;
+  ...Slot;
+}
+
+@route("/api/bookings")
+@post
+op createBooking(@body request: BookingRequest):
+  | { @statusCode status: 201; @body result: Booking; }
+  | { @statusCode status: 400; @body error: ApiError<"invalid_data" | "invalid_start">; }
+  | { @statusCode status: 404; @body error: ApiError<"meeting_type_not_found">; }
+  | { @statusCode status: 409; @body error: ApiError<"slot_taken">; };

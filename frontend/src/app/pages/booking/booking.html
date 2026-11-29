@@ -5,8 +5,9 @@
       <li>
         <button
           type="button"
+          [disabled]="pending()"
           [attr.aria-pressed]="typeId() === type.id"
-          (click)="typeId.set(type.id)"
+          (click)="typeId.set(type.id); receipt.set(null); error.set('')"
         >
           {{ type.name }}
         </button>
@@ -24,7 +25,7 @@
   <p>{{ 'booking.zone' | translate }}: {{ calendar.value().timeZone }}</p>
   <label>
     {{ 'booking.date' | translate }}
-    <select #picker (change)="date.set(picker.value)">
+    <select [disabled]="pending()" #picker (change)="date.set(picker.value)">
       @for (day of dates(); track day) {
         <option [value]="day" [selected]="day === date()">{{ day }}</option>
       }
@@ -35,7 +36,8 @@
       <li>
         <button
           type="button"
-          (click)="selected.set(slot)"
+          [disabled]="pending()"
+          (click)="selected.set(slot); receipt.set(null); error.set('')"
           [attr.aria-pressed]="selected() === slot"
         >
           {{ slot.startsAt.slice(11, 16) }}–{{ slot.endsAt.slice(11, 16) }}
@@ -51,5 +53,20 @@
         slot.endsAt.slice(11, 16)
       }}
     </p>
+    <button type="button" [disabled]="pending()" (click)="confirm()">
+      {{ 'booking.confirm' | translate }}
+    </button>
   }
+}
+@if (receipt(); as result) {
+  <p role="status">
+    {{ 'booking.confirmed' | translate }}: {{ result.meetingTypeName }},
+    {{ result.startsAt.slice(0, 10) }}, {{ result.startsAt.slice(11, 16) }}–{{
+      result.endsAt.slice(11, 16)
+    }}
+    (Europe/Moscow)
+  </p>
+}
+@if (error()) {
+  <p role="alert">{{ error() | translate }}</p>
 }
