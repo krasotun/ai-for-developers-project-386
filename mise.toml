@@ -1,2 +1,107 @@
+[settings]
+lockfile = true
+idiomatic_version_file_enable_tools = ["dotnet"]
+
 [tools]
+dotnet = "10"
 node = "24"
+
+[env]
+DOTNET_CLI_TELEMETRY_OPTOUT = "1"
+
+[hooks]
+postinstall = { task = "deps" }
+
+# Dependencies
+[tasks.deps]
+depends = ["deps:backend", "deps:frontend"]
+
+[tasks."deps:backend"]
+dir = "backend"
+sources = ["Backend.sln", "*.csproj", "Directory.Build.props", "global.json", "tests/**/*.csproj"]
+outputs = ["obj/project.assets.json", "tests/Backend.Tests/obj/project.assets.json"]
+run = """
+dotnet restore Backend.sln &&
+  touch -c obj/project.assets.json tests/Backend.Tests/obj/project.assets.json
+"""
+
+[tasks."deps:frontend"]
+dir = "frontend"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+run = "npm ci"
+
+# Checks
+[tasks.check]
+depends = ["check:backend", "check:frontend"]
+
+[tasks."check:backend"]
+depends = ["backend:lint", "backend:smoke"]
+
+[tasks."backend:build"]
+dir = "backend"
+depends = ["deps:backend"]
+run = "dotnet build Backend.sln --no-restore -warnaserror"
+
+[tasks."backend:lint"]
+dir = "backend"
+# Build and format both use obj/, so they must run in order.
+depends = ["backend:build"]
+run = "dotnet format Backend.sln --verify-no-changes --no-restore"
+
+[tasks."backend:smoke"]
+dir = "backend"
+depends = ["backend:build"]
+run = "dotnet test Backend.sln --no-build --filter Category=Smoke"
+
+[tasks."check:frontend"]
+depends = ["frontend:lint", "frontend:format", "frontend:build", "frontend:test"]
+
+[tasks."frontend:lint"]
+dir = "frontend"
+depends = ["deps:frontend"]
+run = "npx ng lint"
+
+[tasks."frontend:format"]
+dir = "frontend"
+depends = ["deps:frontend"]
+run = "npx prettier --check ."
+
+[tasks."frontend:build"]
+dir = "frontend"
+depends = ["deps:frontend"]
+run = "npx ng build"
+
+[tasks."frontend:test"]
+dir = "frontend"
+depends = ["deps:frontend"]
+run = "npx ng test --no-watch --no-progress"
+
+# Build and autofix
+[tasks.build]
+depends = ["backend:build", "frontend:build"]
+
+[tasks.fix]
+depends = ["fix:backend", "fix:frontend"]
+
+[tasks."fix:backend"]
+dir = "backend"
+run = "dotnet format Backend.sln"
+
+[tasks."fix:frontend"]
+dir = "frontend"
+depends = ["deps:frontend"]
+run = "npx ng lint --fix && npx prettier --write ."
+
+# Development
+[tasks.dev]
+run = [{ tasks = ["backend:dev", "frontend:dev"] }]
+
+[tasks."backend:dev"]
+dir = "backend"
+run = "dotnet watch run --launch-profile http"
+
+[tasks."frontend:dev"]
+dir = "frontend"
+depends = ["deps:frontend"]
+run = "npm start"

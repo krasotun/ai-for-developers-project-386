@@ -303,6 +303,8 @@ curl -fi -H 'Origin: http://localhost:4200' http://localhost:5248/health
 
 ### Шаг 4. `mise.toml`
 
+**Статус: выполнен.** `mise run check` прошёл на чистой копии проекта.
+
 Итоговая версия (версии проверены на 2026-11-29):
 
 ```toml
@@ -328,9 +330,12 @@ depends = ["deps:backend", "deps:frontend"]
 
 [tasks."deps:backend"]
 dir = "backend"
-sources = ["*.csproj", "Directory.Build.props", "global.json", "tests/**/*.csproj"]
+sources = ["Backend.sln", "*.csproj", "Directory.Build.props", "global.json", "tests/**/*.csproj"]
 outputs = ["obj/project.assets.json", "tests/Backend.Tests/obj/project.assets.json"]
-run = "dotnet restore"
+run = """
+dotnet restore Backend.sln &&
+  touch -c obj/project.assets.json tests/Backend.Tests/obj/project.assets.json
+"""
 
 [tasks."deps:frontend"]
 dir = "frontend"
@@ -348,19 +353,19 @@ depends = ["backend:lint", "backend:smoke"]
 [tasks."backend:build"]
 dir = "backend"
 depends = ["deps:backend"]
-run = "dotnet build --no-restore -warnaserror"
+run = "dotnet build Backend.sln --no-restore -warnaserror"
 
 # lint зависит от build: иначе dotnet format и dotnet build параллельно
 # работают по одному obj/
 [tasks."backend:lint"]
 dir = "backend"
 depends = ["backend:build"]
-run = "dotnet format --verify-no-changes --no-restore"
+run = "dotnet format Backend.sln --verify-no-changes --no-restore"
 
 [tasks."backend:smoke"]
 dir = "backend"
 depends = ["backend:build"]
-run = "dotnet test --no-build --filter Category=Smoke"
+run = "dotnet test Backend.sln --no-build --filter Category=Smoke"
 
 [tasks."check:frontend"]
 depends = ["frontend:lint", "frontend:format", "frontend:build", "frontend:test"]
@@ -394,10 +399,11 @@ depends = ["fix:backend", "fix:frontend"]
 
 [tasks."fix:backend"]
 dir = "backend"
-run = "dotnet format"
+run = "dotnet format Backend.sln"
 
 [tasks."fix:frontend"]
 dir = "frontend"
+depends = ["deps:frontend"]
 run = "npx ng lint --fix && npx prettier --write ."
 
 # ---------- запуск ----------
@@ -410,6 +416,7 @@ run = "dotnet watch run --launch-profile http"
 
 [tasks."frontend:dev"]
 dir = "frontend"
+depends = ["deps:frontend"]
 run = "npm start"
 ```
 
@@ -426,6 +433,10 @@ run = "npm start"
   `dotnet build` не должны параллельно работать по одному `obj/`.
 - `sources`/`outputs` дают бесплатный кэш: `npm ci`/`dotnet restore` не
   повторяются, но на чистом клоне выполняются.
+- `Backend.sln` указан явно, потому что `dotnet format` не выбирает рабочую
+  область автоматически, когда рядом лежит `Backend.csproj`. После успешного
+  `dotnet restore` обновляем время файлов `project.assets.json` для кэша mise:
+  NuGet не переписывает их, если содержимое не поменялось.
 - `[env]` коммитится — никаких секретов. `_.file = ".env"` подключаем в
   Волне 3 вместе с Postgres; сейчас секретов нет, а отсутствующий `.env` на
   чистом клоне ломает команды.
@@ -434,14 +445,18 @@ run = "npm start"
   используем: срабатывают на каждый вход в каталог и мешают агенту.
 - `lockfile = true` — `mise.lock` создаётся и поддерживается автоматически.
 
-`mise trust`, затем:
+Первая установка из корня клонированного репозитория (с уже установленным mise):
 
 ```bash
-mise install
-mise lock --platform linux-x64,macos-arm64
+mise trust
+mise install --locked
+mise run check
 ```
 
-`mise.lock` коммитим — CI ставит те же версии.
+`mise install --locked` использует версии из `mise.lock`: .NET SDK 10.0.404 и
+Node 24.22.3. Хук `postinstall` устанавливает зависимости приложений.
+`mise lock --platform linux-x64,macos-arm64` нужен для генерации или обновления
+lock-файла; результат коммитим, чтобы CI ставил те же версии.
 
 ### Шаг 5. Prettier
 
@@ -563,8 +578,7 @@ type: feat | fix | refactor | test | docs | chore | ci | build | perf.
 - [x] `curl -f localhost:5248/health` → 200.
 - [x] `curl -f localhost:4200` → 200 (через `ng serve`).
 - [x] `/health` с `Origin: http://localhost:4200` → 200 с разрешающим заголовком CORS.
-- [ ] `mise run check` — зелёный на чистом клоне
-      (`rm -rf frontend/node_modules backend/obj backend/tests/Backend.Tests/obj`).
+- [x] `mise run check` — зелёный на чистой копии без локальных зависимостей.
 - [ ] CI `ci.yml` зелёный на push.
 - [ ] `mise run check` умеет падать (см. чек-лист ниже).
 
@@ -775,8 +789,7 @@ ready_port = 4200
 ```bash
 # окружение
 mise trust
-mise install
-mise lock --platform linux-x64,macos-arm64
+mise install --locked
 
 # разработка
 mise run deps
@@ -826,12 +839,12 @@ mise daemons stop
 - [x] `backend/Backend.sln` объединяет `Backend` и `Backend.Tests`; `dotnet test`
       находит тесты без явного указания проекта.
 - [x] `frontend/` собирается и открывается на `:4200`; бэкенд на `:5248` разрешает CORS для этого адреса.
-- [ ] По одному дымовому тесту на бэкенд и фронтенд, оба в `check`.
+- [x] По одному дымовому тесту на бэкенд и фронтенд, оба в `check`.
 - [ ] Линтеры подключены и падают на нарушениях.
-- [ ] `mise run check` — одна команда, зелёная на чистом клоне.
-- [ ] `mise run build` собирает обе части без проверок.
+- [x] `mise run check` — одна команда, зелёная на чистой копии проекта.
+- [x] `mise run build` собирает обе части без линтинга и тестов.
 - [ ] `.github/workflows/ci.yml` вызывает `mise run check` на каждый push.
 - [ ] `hexlet-check.yml` не изменён.
-- [ ] `mise.toml`, `mise.lock`, `global.json`, `Directory.Build.props` в репозитории.
+- [x] `mise.toml`, `mise.lock`, `global.json`, `Directory.Build.props` в репозитории.
 - [ ] `AGENTS.md` сгенерирован через `/init`, сокращён, содержит правило коммитов.
 - [ ] Отчёт: что добавлено, что оставлено, что пропущено и почему, что не удалось проверить.
