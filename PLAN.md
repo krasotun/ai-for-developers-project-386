@@ -48,7 +48,7 @@
 | Toolchain | mise | версии, env, задачи, один хук |
 | Git hooks | hk | pre-commit / pre-push / CI |
 | Обновления зависимостей | Dependabot + cooldown | GitHub-only репозиторий |
-| Формат коммитов | commitlint + Conventional Commits | проверка в pre-commit и CI |
+| Формат коммитов | commitlint + Conventional Commits | проверка в commit-msg и CI |
 | Daemons | mise daemons, фаза 3 | postgres + backend + frontend |
 | Mise hooks | только `postinstall = { task = "deps" }` | `enter`/`cd` не используем |
 
@@ -92,7 +92,6 @@ Oxlint/oxfmt для Angular не подходят как единственны�
 ├── mise.toml
 ├── mise.lock
 ├── AGENTS.md
-├── commitlint.config.mjs
 ├── .prettierrc
 ├── .prettierignore
 ├── .gitignore
@@ -116,6 +115,7 @@ Oxlint/oxfmt для Angular не подходят как единственны�
 │           └── SmokeTests.cs
 ├── frontend/
 │   ├── package.json
+│   ├── commitlint.config.mjs   # Волна 2
 │   ├── angular.json
 │   ├── eslint.config.js
 │   ├── .prettierignore
@@ -573,19 +573,30 @@ HTTP 200, `/health` вернул `{"status":"ok"}`. `mise run check` прошё�
 
 | Инструмент | Работа | Файлы |
 |---|---|---|
-| hk | git hooks: pre-commit (staged), pre-push (весь `check`) | `hk.pkl`, `mise.toml` (`hk` в `[tools]`) |
+| hk | pre-commit (staged), commit-msg (сообщение), pre-push (весь `check`) | `hk.pkl`, `mise.toml` (`hk` в `[tools]`) |
 | betterleaks | секреты в staged/истории/PR | `.betterleaks.toml` (gitleaks-правила), пин `v1.9.0` (v2 — RC) |
 | jactionlint | линт workflow + `dependabot.yml`, пины SHA (`--online`) | `ci.yml`, `dependabot.yml` |
 | Dependabot | npm / nuget / github-actions + `cooldown` | `.github/dependabot.yml` |
-| commitlint | Conventional Commits | `commitlint.config.mjs`, `@commitlint/cli` + `config-conventional` |
+| commitlint | Conventional Commits | `frontend/commitlint.config.mjs`, `@commitlint/cli` + `@commitlint/config-conventional` |
 | Stylelint | CSS/SCSS | `frontend/.stylelintrc.json` |
 | rumdl | Markdown (README) | `.rumdl.toml` |
 | typos | опечатки | `_typos.toml` |
 | agnix | линт `AGENTS.md` | `AGENTS.md` |
 | OSV-Scanner | уязвимости в lockfile'ах, по расписанию | `osv-scanner.toml`, `.github/workflows/security.yml` |
 
-`hk.pkl` (hk 2.14.0) — только актуальный синтаксис, не копировать старые
-примеры с `local linters = new Mapping`:
+### Порядок внедрения
+
+1. Добавить в `mise run check` Stylelint для стилей фронтенда, rumdl для корневого
+   `README.md`, typos и `agnix --strict` для `AGENTS.md`. npm-инструменты установить
+   как devDependencies в `frontend/` и обновить существующий `package-lock.json`.
+2. Настроить и активировать хуки hk по таблице ниже. Пример `hk.pkl` показывает
+   только три шага: отдельно подключить betterleaks, .NET, commitlint и pre-push.
+3. Добавить Dependabot, jactionlint, проверку диапазонов коммитов и сканирование
+   секретов в CI. OSV запускать отдельным workflow.
+4. Провести приёмку по разделу 9, затем обновить инструкции и проверить их
+   на чистом клоне.
+
+Фрагмент `hk.pkl` для hk 2.14.0:
 
 ```pkl
 amends "hk:/Config.pkl"
@@ -619,25 +630,49 @@ updates:
     cooldown: { default-days: 7 }
 ```
 
-`commitlint.config.mjs`:
+`frontend/commitlint.config.mjs` разместить рядом с установленным npm-пресетом;
+и хук, и CI должны запускать одну версию commitlint с этим конфигом:
 
 ```js
-export default { extends: ['@commitlint/config-conventional'] };
+export default {
+  extends: ['@commitlint/config-conventional'],
+  rules: {
+    'scope-empty': [2, 'never'],
+    'type-enum': [2, 'always', ['feat', 'fix', 'refactor', 'test', 'docs', 'chore', 'ci', 'build', 'perf']],
+  },
+};
 ```
 
-CI-проверка диапазона (после `mise run check`):
+| Когда | Что проверять |
+|---|---|
+| `pre-commit` | Содержимое индекса Git: Prettier, ESLint, betterleaks, `dotnet format --include` и typos для соответствующих файлов. |
+| `commit-msg` | Передать commitlint файл сообщения, полученный от Git (`--edit`). При запуске из `frontend/` передать абсолютный путь. |
+| `pre-push` | Запустить `mise run check` целиком. |
+| CI: push / PR | `mise run check`, commitlint по коммитам события, jactionlint и betterleaks (история в push, изменения PR в pull request). |
+| CI: расписание / ручной запуск | В `security.yml` сканировать `frontend/package-lock.json` через OSV. Для .NET уже включён NuGet Audit; `packages.lock.json` в Git пока нет. |
 
-```bash
-npx commitlint --from "origin/${GITHUB_BASE_REF:-main}" --to HEAD
-```
+Для commitlint в CI оставить `fetch-depth: 0`. При push в существующую ветку
+передавать `--from` и `--to` из `before` и `after` события, при PR — из
+`pull_request.base.sha` и `pull_request.head.sha`. При первом push новой ветки
+`before` состоит из нулей: брать за начало диапазона общий предок `after` и
+основной ветки. Не подставлять `origin/main` для обычного push в `main`: он
+уже может указывать на `after`, и проверка пропустит все новые сообщения.
 
-Три уровня хуков:
+В jactionlint требовать полные SHA для собственных `ci.yml` и `security.yml`.
+В `.github/workflows/hexlet-check.yml` Хекслет использует `@v7` и `@release`;
+сам файл не менять. Согласовать исключение только из правила полных SHA для
+этого пути, сохранив остальные проверки.
 
-| Уровень | Что | Команда |
-|---|---|---|
-| pre-commit | Prettier на staged, ESLint на staged, betterleaks staged, `dotnet format --include`, typos, commitlint | `hk run pre-commit` |
-| pre-push | весь `check` | `mise run check` |
-| CI | `mise run check` + commitlint + OSV + jactionlint | `mise run check` |
+### Финальный шаг: README.md и AGENTS.md
+
+- В `README.md` после `mise install --locked` указать проверенную команду
+  активации хуков либо отметить, что они устанавливаются автоматически.
+  Основной командой оставить `mise run check`; указать, что OSV запускается отдельно.
+- В `AGENTS.md` кратко перечислить, что выполняется при коммите и перед push,
+  и как локально повторить упавшую проверку. Сослаться на уже указанную команду
+  `mise run check`, не дублировать формат коммитов.
+- Пройти обновлённую инструкцию на чистом клоне: проверить вызов хуков самим
+  Git, выполнить `mise run check` и зафиксировать результаты в отчёте.
 
 ---
 
@@ -722,10 +757,18 @@ ready_port = 4200
 
 Волна 2 — проверки после подключения соответствующих инструментов:
 
-- [ ] betterleaks: фейковый `API_KEY=...` → красный.
-- [ ] commitlint: `update stuff` → красный.
-- [ ] jactionlint: `uses: actions/checkout@main` → красный.
-- [ ] OSV: подложить lockfile с известной уязвимостью (или дождаться реальной) → красный.
+- [ ] betterleaks: подготовить тестовое значение, соответствующее включённому
+      правилу, затем удалить его только из рабочей копии. `pre-commit` должен
+      отклонить содержимое индекса и сохранить незастейдженное изменение.
+- [ ] commitlint: `feat(backend): add health endpoint` проходит; `update stuff`,
+      `feat: add health endpoint` и `other(backend): add health endpoint` отклоняются.
+      Проверить `commit-msg` и диапазоны CI для PR, первого push ветки и обычного
+      push в `main`. Последний сценарий воспроизвести с парой SHA события, где
+      ошибочный коммит не последний: CI должен заметить его без порчи основной ветки.
+- [ ] jactionlint: в тестовой копии собственного workflow заменить полный SHA
+      на `uses: actions/checkout@main` → отказ именно по правилу SHA.
+- [ ] OSV: ручной запуск `security.yml` на временной ветке с тестовым npm
+      lock-файлом с известной уязвимостью → отказ с идентификатором уязвимости.
 
 Результат зафиксировать в отчёте: что проверено, что не удалось проверить
 (например, из-за сети/токена/БД).

@@ -1,6 +1,7 @@
 node_modules/
 dist/
 .angular/
+.rumdl_cache/
 coverage/
 bin/
 obj/

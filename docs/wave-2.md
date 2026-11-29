@@ -13,9 +13,9 @@
 | `pre-push` | При `git push` в именованный remote выполнен полный `mise run check`. При push напрямую по абсолютному пути в локальный bare-репозиторий hk 2.14.0 не смог вычислить диапазон; тот же репозиторий как именованный remote сработал. |
 | Диапазоны CI | Скрипт workflow запущен с SHA для PR, первого push ветки и обычного push в `main`. Во всех трёх случаях обнаружен ошибочный **промежуточный** коммит. Для обычного push `origin/main` уже указывал на новую вершину. Корректный диапазон принят. |
 | jactionlint и Dependabot | `jactionlint --online` прошёл. Замена SHA на `actions/checkout@main` в копии `ci.yml` дала код 1, правило `unpinned-uses`. Для файла Хекслета зафиксированы ровно пять согласованных находок; сам файл не менялся. Настроены еженедельные обновления npm, NuGet и Actions с задержкой семь дней. |
-| GitHub Actions | [CI на первом push временной ветки](https://github.com/krasotun/ai-for-developers-project-386/actions/runs/46267049582) прошёл на Ubuntu: `check`, jactionlint, commitlint и сканирование истории betterleaks. |
+| GitHub Actions | [CI на первом push временной ветки](https://github.com/krasotun/ai-for-developers-project-386/actions/runs/46267049582) и [CI на push шести коммитов в `main`](https://github.com/krasotun/ai-for-developers-project-386/actions/runs/46267324992) прошли на Ubuntu: `check`, jactionlint, commitlint и сканирование истории betterleaks. |
 | OSV локально | Рабочий lock-файл: 609 пакетов, находок нет. На тестовом `lodash@4.17.20` та же команда завершилась с кодом 1 и четырьмя находками, включая `GHSA-35jh-r3h4-6jhm`. Тестовой зависимости в основной ветке нет. |
-| OSV в GitHub Actions | Ручной запуск на `acceptance/wave2-osv-a6596a7` пока заблокирован: GitHub вернул HTTP 404, поскольку `security.yml` ещё не опубликован в ветке по умолчанию. |
+| OSV в GitHub Actions | [Ручной запуск на `acceptance/wave2-osv-a6596a7`](https://github.com/krasotun/ai-for-developers-project-386/actions/runs/46267326717) ожидаемо завершился с кодом 1 на шаге сканирования: четыре уязвимости в `lodash@4.17.20`, включая `GHSA-35jh-r3h4-6jhm`. |
 
 OSV запускается отдельно от `check`. Для .NET действует NuGet Audit:
 `packages.lock.json` в репозитории нет. Инструменты Волны 3 не подключались.
