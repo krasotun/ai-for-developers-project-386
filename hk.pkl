@@ -10,12 +10,12 @@ hooks {
       }
       ["eslint"] {
         dir = "frontend"
-        glob = List("*.ts", "*.html")
+        glob = List("**/*.ts", "**/*.html")
         check = "./node_modules/.bin/eslint -- {{files}}"
       }
       ["dotnet-format"] {
         dir = "backend"
-        glob = "*.cs"
+        glob = "**/*.cs"
         check = "dotnet format Backend.sln --verify-no-changes --no-restore --include {{files}}"
       }
       ["typos"] {
