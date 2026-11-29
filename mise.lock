@@ -7,6 +7,34 @@ version = "10.0.404"
 backend = "core:dotnet"
 specifiers = ["10"]
 
+[[tools."github:agent-sh/agnix"]]
+version = "0.62.0"
+backend = "github:agent-sh/agnix"
+specifiers = ["0.62.0"]
+
+[tools."github:agent-sh/agnix".options]
+asset_pattern = "agnix-x86_64-unknown-linux-gnu.tar.gz"
+
+[tools."github:agent-sh/agnix"."platforms.linux-x64"]
+checksum = "sha256:3dd37c350cfc211e50ba17718894ed2d62f05d88038fd8cef236aa082a4a0e75"
+url = "https://github.com/agent-sh/agnix/releases/download/v0.62.0/agnix-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/agent-sh/agnix/releases/assets/796940736"
+provenance = "github-attestations"
+
+[[tools."github:agent-sh/agnix"]]
+version = "0.62.0"
+backend = "github:agent-sh/agnix"
+specifiers = ["0.62.0"]
+
+[tools."github:agent-sh/agnix".options]
+asset_pattern = "agnix-aarch64-apple-darwin.tar.gz"
+
+[tools."github:agent-sh/agnix"."platforms.macos-arm64"]
+checksum = "sha256:dc89a92465f8f62448a6ec03564dd7a7e50454d9c419601964111f7c37108c3d"
+url = "https://github.com/agent-sh/agnix/releases/download/v0.62.0/agnix-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/agent-sh/agnix/releases/assets/796940770"
+provenance = "github-attestations"
+
 [[tools.node]]
 version = "24.22.3"
 backend = "core:node"
@@ -39,3 +67,37 @@ url = "https://nodejs.org/dist/v24.22.3/node-v24.22.3-darwin-x64.tar.gz"
 [tools.node."platforms.windows-x64"]
 checksum = "sha256:e612af99f626ab415ea225af6bce5c971feb448cb5cae250bb1c3fa50c5f7d9f"
 url = "https://nodejs.org/dist/v24.22.3/node-v24.22.3-win-x64.zip"
+
+[[tools.rumdl]]
+version = "0.3.9"
+backend = "aqua:rvben/rumdl"
+specifiers = ["0.3.9"]
+
+[tools.rumdl."platforms.linux-x64"]
+checksum = "sha256:a773d4045688641dd3e3d475c2a8d0ea56c5f948bb88aff7f5ef34030743f8c9"
+url = "https://github.com/rvben/rumdl/releases/download/v0.3.9/rumdl-v0.3.9-x86_64-unknown-linux-gnu.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/806013328"
+provenance = "github-attestations"
+
+[tools.rumdl."platforms.macos-arm64"]
+checksum = "sha256:132659da4d95582b5748ae343eee8c3edbad3a4c8d7d739377b80e3ad319d6ee"
+url = "https://github.com/rvben/rumdl/releases/download/v0.3.9/rumdl-v0.3.9-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/rvben/rumdl/releases/assets/806013335"
+provenance = "github-attestations"
+
+[[tools.typos]]
+version = "1.52.2"
+backend = "aqua:crate-ci/typos"
+specifiers = ["1.52.2"]
+
+[tools.typos."platforms.linux-x64"]
+checksum = "sha256:3b13d1291281d39d01822e54035636487a7a0f228e70097899b1e33aeb0e7e93"
+checksum_source = "mise-versions"
+url = "https://github.com/crate-ci/typos/releases/download/v1.52.2/typos-v1.52.2-x86_64-unknown-linux-musl.tar.gz"
+url_api = "https://api.github.com/repos/crate-ci/typos/releases/assets/733787189"
+
+[tools.typos."platforms.macos-arm64"]
+checksum = "sha256:b8e7b8b81f28cc808fd763b6d935536e15ba1ef72613bbb6d628b58a891da7ef"
+checksum_source = "mise-versions"
+url = "https://github.com/crate-ci/typos/releases/download/v1.52.2/typos-v1.52.2-aarch64-apple-darwin.tar.gz"
+url_api = "https://api.github.com/repos/crate-ci/typos/releases/assets/733789873"
