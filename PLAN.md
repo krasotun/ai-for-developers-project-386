@@ -235,6 +235,8 @@ public partial class Program { }
 
 ### Шаг 2. Скаффолд фронтенда и связка с бэкендом
 
+**Статус: выполнен.**
+
 ```bash
 npx @angular/cli@22 new frontend \
   --style=scss --ssr=false --routing --package-manager=npm \
@@ -256,13 +258,19 @@ Node фиксируем `24` в `mise.toml`: `engines` у Angular 22 —
 
 ```json
 {
-  "/api": {
+  "^/api(/|\\?|$)": {
     "target": "http://localhost:5000",
     "secure": false,
-    "changeOrigin": true
+    "changeOrigin": true,
+    "pathRewrite": {
+      "^/api/?": "/"
+    }
   }
 }
 ```
+
+Прокси снимает префикс `/api`: Angular принимает `/api/health`, а бэкенд
+по-прежнему обслуживает `/health`.
 
 `frontend/angular.json` → `serve.options.proxyConfig: "proxy.conf.json"`.
 
@@ -281,15 +289,17 @@ export const environment = {
 cd backend && dotnet run --no-launch-profile --urls http://localhost:5000   # отдельный терминал
 curl -f http://localhost:5000/health
 
-cd frontend && npx ng serve --proxy-config proxy.conf.json
+cd frontend && npm start
 curl -f http://localhost:4200
+curl -f http://localhost:4200/api/health
 ```
 
 `--no-launch-profile` обязателен: иначе `dotnet run`/`dotnet watch` берут порты
 из `Properties/launchSettings.json` (обычно `https://localhost:7xxx`) и прокси
 на `localhost:5000` не работает.
 
-Оба `curl` должны вернуть 200. Это и есть приёмка пункта 2 ТЗ.
+Все три `curl` должны вернуть 200. Оба запроса к health должны вернуть
+`{"status":"ok"}`.
 
 ### Шаг 3. Дымовые тесты
 
@@ -597,9 +607,11 @@ type: feat | fix | refactor | test | docs | chore | ci | build | perf.
 
 - [x] `dotnet build -warnaserror` — 0 предупреждений.
 - [ ] `dotnet test --filter Category=Smoke` — зелёный (тесты находятся через `Backend.sln`).
-- [ ] `ng build` — успешно; `ng test --no-watch` — зелёный.
-- [ ] `curl -f localhost:5000/health` → 200.
-- [ ] `curl -f localhost:4200` → 200 (через `ng serve`).
+- [x] `ng build` — успешно.
+- [ ] `ng test --no-watch` — зелёный с дымовым тестом из шага 3.
+- [x] `curl -f localhost:5000/health` → 200.
+- [x] `curl -f localhost:4200` → 200 (через `ng serve`).
+- [x] `curl -f localhost:4200/api/health` → 200 через прокси.
 - [ ] `mise run check` — зелёный на чистом клоне
       (`rm -rf frontend/node_modules backend/obj backend/tests/Backend.Tests/obj`).
 - [ ] CI `ci.yml` зелёный на push.
@@ -862,7 +874,7 @@ mise daemons stop
 - [x] `backend/` собирается, `/health` отвечает 200.
 - [x] `backend/Backend.sln` объединяет `Backend` и `Backend.Tests`; `dotnet test`
       находит тесты без явного указания проекта.
-- [ ] `frontend/` собирается, открывается на `:4200`, проксирует `/api`.
+- [x] `frontend/` собирается, открывается на `:4200`, проксирует `/api`.
 - [ ] По одному дымовому тесту на бэкенд и фронтенд, оба в `check`.
 - [ ] Линтеры подключены и падают на нарушениях.
 - [ ] `mise run check` — одна команда, зелёная на чистом клоне.
