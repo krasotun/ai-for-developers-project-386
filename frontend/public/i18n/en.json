@@ -23,7 +23,12 @@
     "emptyCatalog": "No meeting types yet.",
     "emptyDay": "No free slots on this date.",
     "failed": "Could not load the calendar.",
-    "selected": "Selected time"
+    "selected": "Selected time",
+    "confirm": "Confirm booking",
+    "confirmed": "Booking confirmed",
+    "taken": "This time is already booked. Choose another slot",
+    "unavailable": "This time is no longer available. Choose another slot",
+    "confirmFailed": "Could not confirm the booking. Please try again."
   },
   "admin": {
     "title": "Admin",

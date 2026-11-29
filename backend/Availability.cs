@@ -5,7 +5,7 @@ internal sealed record Slot(DateTimeOffset StartsAt, DateTimeOffset EndsAt);
 
 internal static class Availability
 {
-    private static readonly TimeZoneInfo Moscow = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
+    internal static readonly TimeZoneInfo Moscow = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
 
     internal static async Task<IResult> GetAsync(string id, HttpRequest request, NpgsqlDataSource database, TimeProvider clock, CancellationToken cancellationToken)
     {
@@ -27,7 +27,23 @@ internal static class Availability
         var now = TimeZoneInfo.ConvertTime(clock.GetUtcNow(), Moscow);
         var fromDate = DateOnly.FromDateTime(now.DateTime);
         var throughDate = fromDate.AddDays(13);
-        List<Slot> slots = [];
+        var end = throughDate.AddDays(1).ToDateTime(TimeOnly.MinValue);
+        await using var bookings = database.CreateCommand("SELECT starts_at, ends_at FROM bookings WHERE tstzrange(starts_at, ends_at, '[)') && tstzrange($1, $2, '[)')");
+        bookings.Parameters.AddWithValue(now.UtcDateTime);
+        bookings.Parameters.AddWithValue(TimeZoneInfo.ConvertTimeToUtc(end, Moscow));
+        await using var reader = await bookings.ExecuteReaderAsync(cancellationToken);
+        List<Slot> busy = [];
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            busy.Add(new(reader.GetDateTime(0), reader.GetDateTime(1)));
+        }
+        var slots = Candidates(fromDate, throughDate, duration, now)
+            .Where(slot => !busy.Exists(booking => slot.StartsAt < booking.EndsAt && booking.StartsAt < slot.EndsAt));
+        return Results.Ok(new { timeZone = Moscow.Id, fromDate, throughDate, slots });
+    }
+
+    internal static IEnumerable<Slot> Candidates(DateOnly fromDate, DateOnly throughDate, int duration, DateTimeOffset now)
+    {
         for (var date = fromDate; date <= throughDate; date = date.AddDays(1))
         {
             var localOpen = date.ToDateTime(new TimeOnly(9, 0));
@@ -37,10 +53,9 @@ internal static class Availability
             {
                 if (start > now)
                 {
-                    slots.Add(new(start, start.AddMinutes(duration)));
+                    yield return new(start, start.AddMinutes(duration));
                 }
             }
         }
-        return Results.Ok(new { timeZone = Moscow.Id, fromDate, throughDate, slots });
     }
 }

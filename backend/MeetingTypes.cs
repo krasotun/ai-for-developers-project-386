@@ -9,10 +9,14 @@ internal static class MeetingTypes
 
     internal static async Task MigrateAsync(NpgsqlDataSource database)
     {
-        using var stream = typeof(MeetingTypes).Assembly.GetManifestResourceStream("Backend.Migrations.001_meeting_types.sql")!;
-        using var reader = new StreamReader(stream);
-        await using var command = database.CreateCommand(await reader.ReadToEndAsync());
-        await command.ExecuteNonQueryAsync();
+        var assembly = typeof(MeetingTypes).Assembly;
+        foreach (string migration in assembly.GetManifestResourceNames().Where(name => name.StartsWith("Backend.Migrations.", StringComparison.Ordinal)).Order(StringComparer.Ordinal))
+        {
+            using var stream = assembly.GetManifestResourceStream(migration)!;
+            using var reader = new StreamReader(stream);
+            await using var command = database.CreateCommand(await reader.ReadToEndAsync());
+            await command.ExecuteNonQueryAsync();
+        }
     }
 
     internal static async Task<IResult> CreateAsync(HttpRequest request, NpgsqlDataSource database, CancellationToken cancellationToken)

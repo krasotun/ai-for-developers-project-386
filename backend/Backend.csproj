@@ -6,7 +6,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Migrations/001_meeting_types.sql" />
+    <EmbeddedResource Include="Migrations/*.sql" />
     <PackageReference Include="Npgsql" Version="10.0.3" />
   </ItemGroup>
 
