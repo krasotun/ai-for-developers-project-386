@@ -1,0 +1,30 @@
+# AGENTS.md
+
+## Команды из корня
+
+- На чистом клоне: `mise trust`, затем `mise install --locked`; хук `postinstall` запускает установку зависимостей.
+- `mise run check` — обязательная проверка перед завершением изменения; CI запускает ту же команду.
+- `mise run deps` — установка зависимостей бэкенда и фронтенда.
+- `mise run build` — сборка обеих частей без отдельного запуска линтеров и тестов.
+- `mise run fix` — автофиксы .NET, ESLint и Prettier.
+- `mise run dev` — Angular на `http://localhost:4200`, API на `http://localhost:5248/health`.
+
+## Стек и проверки
+
+- `backend/` — ASP.NET Core (.NET 10), minimal API, xUnit. `frontend/` — Angular 22, Node 24, Vitest, angular-eslint и Prettier.
+- Для отдельных вызовов `dotnet` используй `mise exec` из `backend/` (`global.json`); для npm — из `frontend/`.
+- При изменении задач mise сохраняй зависимость `backend:lint` и `backend:smoke` от `backend:build`: форматирование использует общий `obj/`, тесты запускаются с `--no-build`.
+- `mise run frontend:lint` проверяет TypeScript и шаблоны; `mise run frontend:build` проверяет компиляцию шаблонов.
+- Сохраняй правила линтеров. Исключения согласовывай с пользователем, указывая причину, путь и конкретное правило.
+
+## Сгенерированные файлы
+
+- `.github/workflows/hexlet-check.yml` управляется Хекслетом: не редактируй, не переименовывай и не удаляй его.
+- Обновляй `mise.lock` через `mise lock --platform linux-x64,macos-arm64`, а `frontend/package-lock.json` — через npm из `frontend/`.
+- Артефакты сборки и кэши (`bin/`, `obj/`, `dist/`, `.angular/`) пересоздавай штатными командами.
+
+## Коммиты
+
+- Формат Conventional Commits: `<type>(<scope>): <summary>`.
+- Типы: `feat`, `fix`, `refactor`, `test`, `docs`, `chore`, `ci`, `build`, `perf`.
+- Пример: `feat(backend): add health endpoint`.

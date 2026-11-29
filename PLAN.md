@@ -525,37 +525,12 @@ mise.local.lock
 
 ### Шаг 7. `/init` и `AGENTS.md`
 
-1. Запустить `/init` в корне репозитория — агент сгенерирует `AGENTS.md`.
-2. Сократить до рабочего минимума (~30–40 строк), оставить только то, что
-   подкреплено проверкой:
+**Статус: выполнен.** Черновик [`AGENTS.md`](AGENTS.md) создан через `/init` в
+корне репозитория и сокращён до рабочих команд, правил линтинга,
+обращения со сгенерированными файлами и формата коммитов.
 
-```markdown
-# AGENTS.md
-
-## Команды
-- `mise run check` — все проверки; обязателен перед завершением изменения.
-- `mise run fix` — безопасные автофиксы.
-- `mise run build` — сборка backend + frontend без проверок.
-- `mise run dev` — backend + frontend.
-- `mise run deps` — установка зависимостей (backend + frontend).
-
-## Стек
-- backend/ — ASP.NET Core (.NET 10), minimal API.
-- frontend/ — Angular 22, Vitest, ESLint + angular-eslint, Prettier.
-
-## Границы
-- Сгенерированные файлы не редактировать руками (список — в отчёте).
-- Правила линтера не отключать. Исключение — узкое (путь + правило),
-  с причиной и решением человека.
-
-## Коммиты
-Conventional Commits: `<type>(<scope>): <summary>`.
-type: feat | fix | refactor | test | docs | chore | ci | build | perf.
-Пример: `feat(backend): add health endpoint`.
-Сообщения проверяет commitlint (pre-commit и CI).
-```
-
-3. `agnix --strict` (Волна 2) линтит сам `AGENTS.md`.
+На этом шаге Conventional Commits — правило проекта. Автоматическая проверка
+сообщений через commitlint и линт `AGENTS.md` через `agnix --strict` — Волна 2.
 
 ### Шаг 8. Приёмка Волны 1
 
@@ -854,6 +829,6 @@ mise daemons stop
 - [x] `.github/workflows/ci.yml` вызывает `mise run check` на каждый push в ветку.
 - [x] `hexlet-check.yml` не изменён.
 - [x] `mise.toml`, `mise.lock`, `global.json`, `Directory.Build.props` в репозитории.
-- [ ] `AGENTS.md` сгенерирован через `/init`, сокращён, содержит правило коммитов.
+- [x] `AGENTS.md` сгенерирован через `/init`, сокращён, содержит правило коммитов.
 - [ ] В `README.md` описаны установка, локальный запуск и проверки; инструкция проверена на чистом клоне.
 - [ ] Отчёт: что добавлено, что оставлено, что пропущено и почему, что не удалось проверить.
