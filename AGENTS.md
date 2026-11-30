@@ -3,8 +3,9 @@
 ## Команды из корня
 
 - На чистом клоне: `mise trust`, затем `mise install --locked` (устанавливает зависимости через `postinstall`) и `mise exec -- hk install --mise` (активирует Git-хуки).
-- `mise run check` — обязательная проверка перед завершением изменения; CI запускает ту же команду.
-- `mise run deps` — установка зависимостей бэкенда и фронтенда.
+- `docker compose up -d --wait` — PostgreSQL 18 для локального запуска и HTTP-тестов.
+- `mise run check` — обязательная проверка перед завершением изменения; CI запускает ту же команду. Backend-тесты требуют PostgreSQL из `compose.yaml`, CI поднимает сервис сам.
+- `mise run deps` — установка зависимостей бэкенда, фронтенда и контракта API.
 - `mise run build` — сборка обеих частей без отдельного запуска линтеров и тестов.
 - `mise run fix` — автофиксы .NET, ESLint и Prettier.
 - `mise run dev` — Angular на `http://localhost:4200`, API на `http://localhost:5248/health`.
@@ -27,6 +28,7 @@
 ## Сгенерированные файлы
 
 - `.github/workflows/hexlet-check.yml` управляется Хекслетом: не редактируй, не переименовывай и не удаляй его. В `.github/jactionlint.yaml` для него разрешено исключение только из `unpinned-uses`.
+- `api/openapi.yaml` генерируется из `api/main.tsp` командой `mise run generate`; руками не править. Расхождение ловит `mise run check:contract` в составе `mise run check`.
 - Обновляй `mise.lock` через `mise lock --platform linux-x64,macos-arm64`, а `frontend/package-lock.json` — через npm из `frontend/`.
 - Артефакты сборки и кэши (`bin/`, `obj/`, `dist/`, `.angular/`) пересоздавай штатными командами.
 

@@ -1,0 +1,83 @@
+openapi: 3.0.0
+info:
+  title: Calendar
+  version: 0.0.0
+tags: []
+paths:
+  /api/meeting-types:
+    post:
+      operationId: createMeetingType
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingType'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                  - message
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - invalid_data
+                  message:
+                    type: string
+                description: Error body shared by all rejected requests; clients switch on `code`.
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - code
+                  - message
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - meeting_type_exists
+                  message:
+                    type: string
+                description: Error body shared by all rejected requests; clients switch on `code`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MeetingType'
+components:
+  schemas:
+    MeetingType:
+      type: object
+      required:
+        - id
+        - name
+        - description
+        - durationMinutes
+      properties:
+        id:
+          $ref: '#/components/schemas/RequiredText'
+        name:
+          $ref: '#/components/schemas/RequiredText'
+        description:
+          $ref: '#/components/schemas/RequiredText'
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 1
+      description: Meeting type offered by the calendar owner.
+    RequiredText:
+      type: string
+      minLength: 1
+      pattern: \S
+      description: Non-empty text that contains at least one non-whitespace character.

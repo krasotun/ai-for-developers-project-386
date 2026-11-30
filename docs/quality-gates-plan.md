@@ -9,7 +9,6 @@
 
 | Инструмент                     | Условие                                                             | Ограничение                                                                                 |
 | ------------------------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| TypeSpec + generated-code gate | когда появится API-контракт в `api/`                                | TypeSpec → OpenAPI 3.0; проверка: `mise run generate && git diff --exit-code`               |
 | `mise daemons`                 | когда для локального e2e понадобятся PostgreSQL, backend и frontend | `experimental = true`, pitchfork ≥ 2.25, пин версии                                         |
 | Playwright + axe-core          | когда появятся e2e-сценарии                                         | MPL-2.0, часть WCAG                                                                         |
 | vacuum                         | когда TypeSpec сгенерирует `openapi.yaml`                           | совместимость со Spectral ограничена                                                        |

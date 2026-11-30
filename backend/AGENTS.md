@@ -22,5 +22,5 @@ ASP.NET Core (.NET 10), minimal API, xUnit. Команды сборки и пр�
 
 - xUnit + `WebApplicationFactory<Program>` (`Microsoft.AspNetCore.Mvc.Testing`): тесты ходят по реальному приложению, мок-фреймворк не используется.
 - Стиль и именование копируй из соседних файлов; комментарии Arrange/Act/Assert не ставить.
-- Smoke-тест помечай `[Trait("Category", "Smoke")]`: `backend:smoke` — единственный тестовый гейт в `mise run check` и запускает только тесты с этим trait. Тест без trait в проверку не попадёт.
+- Smoke-тест помечай `[Trait("Category", "Smoke")]`: `backend:smoke` запускает только тесты с этим trait, `backend:test` — полный прогон. `check:backend` запускает оба. Тест без trait в smoke-проверку не попадёт.
 - Полный прогон из `backend/`: `mise exec -- dotnet test Backend.sln`.
