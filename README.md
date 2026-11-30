@@ -8,7 +8,8 @@
 
 Как это должно работать: <https://files.hexlet.app/a/2ipc5m>
 
-Публичное демо: <https://hexlet-calendar-386-q0p0.onrender.com>.
+Публичное демо: [забронировать встречу](https://hexlet-calendar-386-q0p0.onrender.com/booking)
+· [админка владельца](https://hexlet-calendar-386-q0p0.onrender.com/admin).
 
 ## Стек
 
@@ -76,6 +77,22 @@ Docker-образ и публичное демо работают без вне�
 
 ### Деплой через Render MCP
 
+#### Обновление публичного демо
+
+Демо развёрнуто на бесплатном Render из ветки `feat/docker-deploy`. Render
+собирает образ по корневому `Dockerfile` и передаёт контейнеру `PORT`.
+
+1. Запушьте изменения в `feat/docker-deploy`: `git push origin feat/docker-deploy`.
+2. Попросите агента через Render MCP запустить деплой последнего коммита
+   сервиса `hexlet-calendar-386`. Вручную это можно сделать на [странице сервиса](https://dashboard.render.com/web/srv-dc6l80u8bjmc738ccrp0):
+   **Manual Deploy → Deploy latest commit**. Деплой только по пушу требует
+   подключённой интеграции Render с GitHub.
+3. После статуса **Live** проверьте
+   [`/health`](https://hexlet-calendar-386-q0p0.onrender.com/health) и откройте
+   [публичное демо](https://hexlet-calendar-386-q0p0.onrender.com/).
+
+#### Подключение MCP и создание нового сервиса
+
 1. Создайте [ключ Render API](https://render.com/docs/api-keys) с доступом
    к нужному рабочему пространству. Для создания сервиса нужны права
    **Read & write** на **Services**. Сохраните только значение ключа в файле
@@ -83,9 +100,10 @@ Docker-образ и публичное демо работают без вне�
 2. Из корня репозитория проверьте подключение командой `opencode mcp list`.
    Проектный `opencode.json` подключает [Render MCP](https://render.com/docs/mcp-server)
    и содержит только ссылку на этот файл.
-3. Опубликуйте ветку с `Dockerfile` на GitHub. Попросите агента создать в вашем
-   рабочем пространстве Render веб-сервис из этой ветки с `runtime: docker`
-   и `plan: free`, дождаться выкладки и проверить `/health` по публичному URL.
+3. Опубликуйте ветку с `Dockerfile` на GitHub. Попросите агента создать
+   веб-сервис из этой ветки в нужном рабочем пространстве Render с
+   `runtime: docker`, `plan: free` и путём `./Dockerfile`. После выкладки
+   проверьте `/health` по выданному публичному URL.
 
 ### Обновление API-контракта
 
