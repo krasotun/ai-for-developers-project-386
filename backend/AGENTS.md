@@ -2,9 +2,12 @@
 
 ASP.NET Core (.NET 10), minimal API, xUnit. Команды сборки и проверок — в корневом `AGENTS.md`; `dotnet` вызывай через `mise exec` из `backend/`.
 
-## Minimal API
+## Эндпоинты
 
-- Эндпоинты регистрируются в `Program.cs` через `MapGet`/`MapPost`; контроллеров нет. Новые эндпоинты начинаются с TypeSpec-контракта — см. раздел «API-контракт» в корневом `AGENTS.md`.
+- Контрактные эндпоинты генерируются NSwag из `api/openapi.yaml` в `Generated/CalendarApi.cs`: контроллер владеет маршрутами, моделями и валидацией аннотациями, а бизнес-логика живёт в рукописной реализации сгенерированного интерфейса (например, `MeetingTypesOperations`), зарегистрированной в DI в `Program.cs`. Сгенерированные файлы руками не править — см. раздел «API-контракт» в корневом `AGENTS.md`.
+- Новые эндпоинты начинаются с TypeSpec-контракта; после правки `api/main.tsp` выполни `mise run generate`.
+- Конвенции `[ApiController]` применены на уровне сборки (`AssemblyAttributes.cs`): невалидная модель отклоняется фабрикой `InvalidModelStateResponseFactory` из `Program.cs` с телом `invalid_data` до вызова реализации.
+- Технические эндпоинты вроде `/health` остаются minimal API и регистрируются в `Program.cs` через `MapGet`.
 - CORS-политика `dev` включается только в Development; не выноси её за пределы `IsDevelopment()`.
 - `public partial class Program` в конце `Program.cs` — точка входа для `WebApplicationFactory<Program>` в тестах; объявление обязательно.
 

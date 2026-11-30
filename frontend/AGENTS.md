@@ -40,3 +40,4 @@ Angular-специфичные правила. Основано на офици�
 - Переводы — `@ngx-translate`; в тестах используй хелпер `src/testing/i18n-testing.ts`.
 - Тесты — Vitest, `*.spec.ts` рядом с кодом; общий setup в `src/testing/setup.ts` (заглушка `matchMedia` для PrimeNG).
 - Структура `src/app`: `layout/` — каркас, `pages/` — страницы по маршрутам.
+- API-вызовы — только через сгенерированный клиент `src/app/api/` (ng-openapi-gen из контракта, `mise run generate`; руками не править, исключён из ESLint и Prettier). Сервисы вызывают сгенерированный `Api`, а не `HttpClient` напрямую; тонкие адаптеры вроде `meeting-types.service.ts` — рукописные.
