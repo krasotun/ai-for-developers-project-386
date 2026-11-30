@@ -46,69 +46,19 @@ mise run dev
 - Админка: <http://localhost:4200/admin>.
 - Проверка API: <http://localhost:5248/health>.
 
-Данные сохраняются в томе PostgreSQL; API применяет миграцию при запуске.
+Данные сохраняются в томе PostgreSQL; API применяет миграции при запуске.
 Для другой базы задайте строку подключения `ConnectionStrings__Calendar`.
 
-### Проверки
+Вместо Docker Compose и `mise run dev` можно запустить весь стек одной командой:
+`mise daemons start frontend`. Фронтенд будет доступен на <http://127.0.0.1:14420>,
+API — на <http://127.0.0.1:15488/health>, PostgreSQL — на `127.0.0.1:15432`.
+Для остановки выполните `mise daemons stop`.
 
-HTTP-тесты создают и удаляют отдельные базы PostgreSQL. Запустите PostgreSQL
-командой выше или задайте `CALENDAR_TEST_POSTGRES` (строка подключения к
-служебной базе с правом `CREATEDB`).
+### Обновление API-контракта
 
-Чтобы запустить сборку, линтеры и тесты обеих частей проекта, выполните
-из корня репозитория:
-
-```bash
-mise run check
-```
-
-Контракт описан в `api/main.tsp`. `mise run generate-api` обновляет
-`api/openapi.yaml` и сгенерированный код обеих частей: серверные
-контрактные типы и контроллер в `backend/Generated/` (NSwag) и клиент
-в `frontend/src/app/api/` (ng-openapi-gen). `mise run check` сравнивает
-все три результата с повторной генерацией.
-
-Браузерный сценарий запускает Angular и настоящий API через Playwright.
-Для локального прогона на PostgreSQL из Docker Compose создайте отдельную пустую
-базу и передайте её строку подключения:
-
-```bash
-docker compose exec postgres createdb -U postgres calendar_e2e
-mise exec -- npm exec --prefix frontend -- playwright install chromium
-export CALENDAR_E2E_POSTGRES='Host=localhost;Database=calendar_e2e;Username=postgres'
-mise run frontend:e2e
-docker compose exec postgres dropdb -U postgres calendar_e2e
-```
-
-Вместо Docker Compose для локальной работы можно запустить PostgreSQL, API и
-Angular через `mise daemons start frontend`. Приложение будет на
-`http://127.0.0.1:14420`, API — на `http://127.0.0.1:15488`, PostgreSQL — на
-`127.0.0.1:15432`. Чтобы остановить процессы, выполните `mise daemons stop`.
-Для браузерного прогона с этим PostgreSQL создайте отдельную базу командой
-`mise exec postgres@18 -- createdb -h 127.0.0.1 -p 15432 -U postgres calendar_e2e`
-и укажите `Port=15432` в `CALENDAR_E2E_POSTGRES`.
-
-Для pull request CI проверяет совместимость OpenAPI, требует 80% покрытия
-изменённых строк и мутационный балл от 60% для изменённых исходников Angular.
-Отчёты покрытия доступны в артефакте `coverage`. Команды проверок перечислены
-в [плане проверок качества](docs/quality-gates-plan.md).
-
-Полный состав задач содержится в `mise.toml`. При коммите Git проверяет
-подготовленные файлы и сообщение, перед push запускает `mise run check`.
-В GitHub Actions дополнительно запускается браузерный сценарий и проверяются
-workflow, конфигурация Dependabot, сообщения коммитов и история на секреты.
-Dependabot еженедельно предлагает
-обновления npm, NuGet и GitHub Actions с задержкой семь дней.
-
-OSV-Scanner проверяет `frontend/package-lock.json` отдельно: по понедельникам
-и вручную через **Actions → security → Run workflow**. Локальный запуск:
-
-```bash
-mise exec -- osv-scanner scan source --config=osv-scanner.toml \
-  --lockfile=frontend/package-lock.json
-```
-
-План развития инструментов качества: [docs/quality-gates-plan.md](docs/quality-gates-plan.md).
+После изменения `api/main.tsp` выполните `mise run generate-api`. Команда обновляет
+`api/openapi.yaml`, серверный код в `backend/Generated/` (NSwag) и Angular-клиент
+в `frontend/src/app/api/` (ng-openapi-gen).
 
 ### Целевой сценарий бронирования
 
@@ -120,11 +70,85 @@ mise exec -- osv-scanner scan source --config=osv-scanner.toml \
 3. В списке предстоящих встреч владельца появляется запись с названием типа
    встречи, датой, временем начала и окончания.
 
----
+## Quality gates
 
-## Автоматические тесты Хекслета
+### Основной прогон
 
-Тесты запускаются на каждый коммит. За запуск отвечает файл
+Из корня репозитория запустите PostgreSQL и выполните:
+
+```bash
+docker compose up -d --wait
+mise run check
+```
+
+HTTP-тесты создают отдельные базы. Если PostgreSQL уже запущен через
+`mise daemons` или на другом порту, задайте `CALENDAR_TEST_POSTGRES` — строку
+подключения к служебной базе с правом `CREATEDB`. Для daemons:
+`Host=127.0.0.1;Port=15432;Database=postgres;Username=postgres`.
+
+| Что проверяется | Инструменты |
+| --- | --- |
+| Backend | Сборка с предупреждениями как ошибками, `dotnet format`, xUnit (smoke и полный набор HTTP-тестов), Coverlet. |
+| Frontend | Сборка Angular с проверкой шаблонов и размеров бандлов, ESLint для TypeScript и шаблонов, Stylelint, Prettier, Vitest. |
+| Зависимости и архитектура фронтенда | Knip в режиме `--dependencies`; dependency-cruiser проверяет циклы и правила слоёв. |
+| API-контракт | Vacuum проверяет OpenAPI; `check:contract` сверяет три сгенерированных артефакта с TypeSpec. |
+| SQL-миграции | Squawk проверяет миграции для PostgreSQL 18, sqruff — синтаксис и стиль. |
+| Документация | rumdl проверяет `README.md`, typos ищет опечатки, agnix проверяет корневой `AGENTS.md`. |
+
+### Браузерный тест
+
+Playwright запускает Angular и настоящий API, проверяет сценарий бронирования,
+а axe-core проверяет доступность расписания. Тест запускается отдельно в CI.
+Для локального прогона создайте пустую базу в PostgreSQL из Docker Compose:
+
+```bash
+docker compose exec postgres createdb -U postgres calendar_e2e
+mise exec -- npm exec --prefix frontend -- playwright install chromium
+export CALENDAR_E2E_POSTGRES='Host=localhost;Database=calendar_e2e;Username=postgres'
+mise run frontend:e2e
+docker compose exec postgres dropdb -U postgres calendar_e2e
+```
+
+Для PostgreSQL из `mise daemons` используйте `mise exec postgres@18 -- createdb`
+и `dropdb` с параметрами `-h 127.0.0.1 -p 15432 -U postgres calendar_e2e`.
+В `CALENDAR_E2E_POSTGRES` укажите `Host=127.0.0.1;Port=15432`.
+
+### Git-хуки и CI
+
+- **`pre-commit`** проверяет подготовленные файлы через Prettier, ESLint,
+  `dotnet format` и typos; Betterleaks ищет секреты в индексе.
+- **`commit-msg`** проверяет формат Conventional Commits через commitlint.
+- **`pre-push`** запускает `mise run check`.
+- **GitHub Actions** на push и pull request запускает `mise run check` и
+  браузерный тест, публикует отчёты Cobertura в артефакте `coverage`, проверяет
+  workflow и настройки Dependabot через jactionlint, сообщения через commitlint
+  и коммиты на секреты через Betterleaks.
+
+Дополнительно на pull request запускаются проверки относительно базы PR:
+
+| Локальная команда | Условие прохождения |
+| --- | --- |
+| `mise run check:api-breaking` | oasdiff не обнаружил ломающих изменений OpenAPI. |
+| `mise run check:diff-coverage` | diff-cover: не менее 80% покрытия изменённых строк по отчётам обеих частей. Сначала запустите `mise run check`. |
+| `mise run frontend:mutation` | StrykerJS: мутационный балл от 60% для изменённых исходников Angular. |
+
+Локально эти команды сравнивают изменения с `origin/main`; другую базу можно
+задать через `QUALITY_BASE`.
+
+### Плановые проверки и Хекслет
+
+OSV-Scanner проверяет `frontend/package-lock.json` отдельно: по понедельникам
+и вручную через **Actions → security → Run workflow**. Локальный запуск:
+
+```bash
+mise exec -- osv-scanner scan source --config=osv-scanner.toml \
+  --lockfile=frontend/package-lock.json
+```
+
+Dependabot еженедельно предлагает обновления npm, NuGet и GitHub Actions
+с задержкой семь дней.
+
+Автоматические тесты Хекслета запускаются при push веток и тегов. За них отвечает
 `.github/workflows/hexlet-check.yml` — не удаляйте и не переименовывайте ни его,
 ни репозиторий.
 
