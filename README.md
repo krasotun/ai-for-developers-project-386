@@ -8,6 +8,8 @@
 
 Как это должно работать: <https://files.hexlet.app/a/2ipc5m>
 
+Публичное демо: <https://hexlet-calendar-386-q0p0.onrender.com>.
+
 ## Стек
 
 - Angular 22, Node.js 24, Vitest
