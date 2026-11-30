@@ -1,12 +1,11 @@
 using Backend.Generated;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
-using Npgsql;
 
 namespace Backend;
 
 internal sealed class MeetingTypesOperations(
-    NpgsqlDataSource database, TimeProvider clock, IHttpContextAccessor context) : IMeetingTypesController
+    ICalendarStore store, TimeProvider clock, IHttpContextAccessor context) : IMeetingTypesController
 {
     public async Task<ActionResult<MeetingType>> CreateMeetingTypeAsync(
         MeetingType body, CancellationToken cancellationToken)
@@ -17,16 +16,7 @@ internal sealed class MeetingTypesOperations(
             return ApiErrors.InvalidData();
         }
 
-        // Keep the legacy column populated for older API instances on upgraded databases.
-        await using var command = database.CreateCommand("""
-            INSERT INTO meeting_types (id, name, description, duration_minutes, duration_minutes_bigint)
-            VALUES ($1, $2, $3, $4, $4) ON CONFLICT (id) DO NOTHING
-            """);
-        command.Parameters.AddWithValue(body.Id);
-        command.Parameters.AddWithValue(body.Name);
-        command.Parameters.AddWithValue(body.Description);
-        command.Parameters.AddWithValue(body.DurationMinutes);
-        if (await command.ExecuteNonQueryAsync(cancellationToken) == 0)
+        if (!await store.TryAddMeetingTypeAsync(body, cancellationToken))
         {
             return new ConflictObjectResult(new MeetingTypeExistsError
             {
@@ -39,28 +29,8 @@ internal sealed class MeetingTypesOperations(
     }
 
     public async Task<ActionResult<ICollection<MeetingType>>> ListMeetingTypesAsync(
-        CancellationToken cancellationToken)
-    {
-        await using var command = database.CreateCommand("""
-            SELECT id, name, description,
-                   COALESCE(duration_minutes_bigint, duration_minutes)::integer
-            FROM meeting_types ORDER BY id
-            """);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        var meetingTypes = new List<MeetingType>();
-        while (await reader.ReadAsync(cancellationToken))
-        {
-            meetingTypes.Add(new MeetingType
-            {
-                Id = reader.GetString(0),
-                Name = reader.GetString(1),
-                Description = reader.GetString(2),
-                DurationMinutes = reader.GetInt32(3),
-            });
-        }
-
-        return meetingTypes;
-    }
+        CancellationToken cancellationToken) =>
+        new OkObjectResult(await store.ListMeetingTypesAsync(cancellationToken));
 
     public async Task<ActionResult<SlotWindow>> ListSlotsAsync(
         string id, string? meetingTypeId, CancellationToken cancellationToken)
@@ -82,18 +52,13 @@ internal sealed class MeetingTypesOperations(
             return ApiErrors.InvalidData();
         }
 
-        await using var command = database.CreateCommand("""
-            SELECT COALESCE(duration_minutes_bigint, duration_minutes)::integer
-            FROM meeting_types WHERE id = $1
-            """);
-        command.Parameters.AddWithValue(id);
-        if (await command.ExecuteScalarAsync(cancellationToken) is not int durationMinutes)
+        if (await store.FindMeetingTypeAsync(id, cancellationToken) is not { } meetingType)
         {
             return ApiErrors.MeetingTypeNotFound();
         }
 
         var now = clock.GetUtcNow();
-        var window = MoscowCalendar.CreateWindow(now, durationMinutes);
+        var window = MoscowCalendar.CreateWindow(now, meetingType.DurationMinutes);
         await RemoveOccupiedSlotsAsync(window, cancellationToken);
         var midnight = MoscowCalendar.NextMidnight(now);
         var nextStart = window.Slots.FirstOrDefault()?.StartsAt;
@@ -108,21 +73,10 @@ internal sealed class MeetingTypesOperations(
             return;
         }
 
-        await using var occupiedCommand = database.CreateCommand("""
-            SELECT starts_at, ends_at FROM bookings
-            WHERE tstzrange(starts_at, ends_at, '[)') && tstzrange($1, $2, '[)')
-            """);
-        occupiedCommand.Parameters.AddWithValue(window.Slots.First().StartsAt.UtcDateTime);
-        occupiedCommand.Parameters.AddWithValue(window.Slots.Last().EndsAt.UtcDateTime);
-        await using var reader = await occupiedCommand.ExecuteReaderAsync(cancellationToken);
-        var occupied = new List<(DateTimeOffset Start, DateTimeOffset End)>();
-        while (await reader.ReadAsync(cancellationToken))
-        {
-            occupied.Add((reader.GetDateTime(0), reader.GetDateTime(1)));
-        }
-
+        var occupied = await store.ListOccupiedAsync(
+            window.Slots.First().StartsAt, window.Slots.Last().EndsAt, cancellationToken);
         window.Slots = window.Slots.Where(slot =>
-            !occupied.Any(booking => slot.StartsAt < booking.End && booking.Start < slot.EndsAt)).ToList();
+            !occupied.Any(booking => slot.StartsAt < booking.EndsAt && booking.StartsAt < slot.EndsAt)).ToList();
     }
 
     private static string ReadPathId(HttpRequest request, string routeId)

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -73,12 +74,22 @@ public class GuestBookingTests
         Assert.Equal(HttpStatusCode.Created, adjacent.StatusCode);
     }
 
-    [Fact]
-    public async Task ConcurrentOverlappingConfirmationsForDifferentTypesHaveOneWinner()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ConcurrentOverlappingConfirmationsForDifferentTypesHaveOneWinner(bool useMemoryStore)
     {
-        await using var database = new TestDatabaseScope();
-        await database.Database.InitializeAsync();
-        await using var server = StartServer(database.Database);
+        await using var database = useMemoryStore ? null : new TestDatabaseScope();
+        if (database is not null)
+        {
+            await database.Database.InitializeAsync();
+        }
+
+        await using var server = database is null
+            ? new WebApplicationFactory<Program>().WithWebHostBuilder(host => host
+                .UseSetting("Calendar:UseMemoryStore", "true")
+                .ConfigureTestServices(services => services.AddSingleton<TimeProvider>(new FixedClock())))
+            : StartServer(database.Database);
         using var firstGuest = server.CreateClient();
         using var secondGuest = server.CreateClient();
         await CreateMeetingTypeAsync(firstGuest, "hour", 60);

@@ -8,6 +8,9 @@
 
 Как это должно работать: <https://files.hexlet.app/a/2ipc5m>
 
+Публичное демо: [забронировать встречу](https://hexlet-calendar-386-q0p0.onrender.com/booking)
+· [админка владельца](https://hexlet-calendar-386-q0p0.onrender.com/admin).
+
 ## Стек
 
 - Angular 22, Node.js 24, Vitest
@@ -53,6 +56,54 @@ mise run dev
 `mise daemons start frontend`. Фронтенд будет доступен на <http://127.0.0.1:14420>,
 API — на <http://127.0.0.1:15488/health>, PostgreSQL — на `127.0.0.1:15432`.
 Для остановки выполните `mise daemons stop`.
+
+### Запуск в Docker
+
+Из корня репозитория:
+
+```bash
+docker build -t hexlet-calendar .
+docker run --rm -e PORT=8081 -p 8081:8081 hexlet-calendar
+```
+
+Интерфейс доступен на <http://localhost:8081>, админка — на
+<http://localhost:8081/admin>, проверка API — на <http://localhost:8081/health>.
+Если не передавать `PORT` при запуске, контейнер слушает `8080`.
+
+Docker-образ и публичное демо работают без внешней базы. Типы встреч и записи
+хранятся в памяти: при перезапуске, повторном деплое или засыпании экземпляра
+данные сбрасываются. Бесплатный сервис Render засыпает после 15 минут без
+запросов, поэтому первый запрос после паузы может идти дольше.
+
+### Деплой через Render MCP
+
+#### Обновление публичного демо
+
+Демо развёрнуто на бесплатном Render из ветки `feat/docker-deploy`. Render
+собирает образ по корневому `Dockerfile` и передаёт контейнеру `PORT`.
+
+1. Запушьте изменения в `feat/docker-deploy`: `git push origin feat/docker-deploy`.
+2. Попросите агента через Render MCP запустить деплой последнего коммита
+   сервиса `hexlet-calendar-386`. Вручную это можно сделать на [странице сервиса](https://dashboard.render.com/web/srv-dc6l80u8bjmc738ccrp0):
+   **Manual Deploy → Deploy latest commit**. Деплой только по пушу требует
+   подключённой интеграции Render с GitHub.
+3. После статуса **Live** проверьте
+   [`/health`](https://hexlet-calendar-386-q0p0.onrender.com/health) и откройте
+   [публичное демо](https://hexlet-calendar-386-q0p0.onrender.com/).
+
+#### Подключение MCP и создание нового сервиса
+
+1. Создайте [ключ Render API](https://render.com/docs/api-keys) с доступом
+   к нужному рабочему пространству. Для создания сервиса нужны права
+   **Read & write** на **Services**. Сохраните только значение ключа в файле
+   `~/.config/opencode/render-api-key` вне репозитория с правами `600`.
+2. Из корня репозитория проверьте подключение командой `opencode mcp list`.
+   Проектный `opencode.json` подключает [Render MCP](https://render.com/docs/mcp-server)
+   и содержит только ссылку на этот файл.
+3. Опубликуйте ветку с `Dockerfile` на GitHub. Попросите агента создать
+   веб-сервис из этой ветки в нужном рабочем пространстве Render с
+   `runtime: docker`, `plan: free` и путём `./Dockerfile`. После выкладки
+   проверьте `/health` по выданному публичному URL.
 
 ### Обновление API-контракта
 
