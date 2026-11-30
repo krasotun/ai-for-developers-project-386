@@ -1,5 +1,6 @@
 using Backend;
 using Backend.Generated;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using Npgsql;
 using System.Text.Json.Serialization;
 
@@ -19,13 +20,17 @@ builder.Services.AddControllers()
         o.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict;
     });
 builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(o =>
-    o.InvalidModelStateResponseFactory = _ => ApiErrors.InvalidData());
+    o.InvalidModelStateResponseFactory = context => context.ActionDescriptor is ControllerActionDescriptor action
+        && action.ControllerTypeInfo.AsType() == typeof(BookingsController)
+        ? ApiErrors.InvalidData(ApiErrors.InvalidBookingDataMessage)
+        : ApiErrors.InvalidData());
 
 builder.Services.AddSingleton(sp => NpgsqlDataSource.Create(
     sp.GetRequiredService<IConfiguration>().GetConnectionString("Calendar")
         ?? throw new InvalidOperationException("Connection string 'Calendar' is not configured.")));
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IMeetingTypesController, MeetingTypesOperations>();
+builder.Services.AddScoped<IBookingsController, BookingsOperations>();
 
 var app = builder.Build();
 

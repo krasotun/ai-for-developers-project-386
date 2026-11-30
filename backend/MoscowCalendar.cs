@@ -21,14 +21,7 @@ internal static class MoscowCalendar
 
         for (var day = today; day <= through; day = day.AddDays(1))
         {
-            for (var minute = OpeningMinute; minute <= ClosingMinute - durationMinutes; minute += StartStep)
-            {
-                var start = AtMoscowMidnight(day).AddMinutes(minute);
-                if (start > now)
-                {
-                    slots.Add(new Slot { StartsAt = start, EndsAt = start.AddMinutes(durationMinutes) });
-                }
-            }
+            slots.AddRange(CreateDaySlots(day, now, durationMinutes));
         }
 
         return new SlotWindow
@@ -38,6 +31,28 @@ internal static class MoscowCalendar
             ThroughDate = AtMoscowMidnight(through),
             Slots = slots,
         };
+    }
+
+    internal static Slot? FindSlot(DateTimeOffset now, int durationMinutes, DateTimeOffset start)
+    {
+        var today = DateOnly.FromDateTime(ToMoscow(now).DateTime);
+        var date = DateOnly.FromDateTime(ToMoscow(start).DateTime);
+        return date >= today && date <= today.AddDays(WindowDays - 1)
+            ? CreateDaySlots(date, now, durationMinutes).FirstOrDefault(slot => slot.StartsAt == start)
+            : null;
+    }
+
+    private static IEnumerable<Slot> CreateDaySlots(DateOnly date, DateTimeOffset now, int durationMinutes)
+    {
+        var midnight = AtMoscowMidnight(date);
+        for (var minute = OpeningMinute; minute <= ClosingMinute - durationMinutes; minute += StartStep)
+        {
+            var start = midnight.AddMinutes(minute);
+            if (start > now)
+            {
+                yield return new Slot { StartsAt = start, EndsAt = start.AddMinutes(durationMinutes) };
+            }
+        }
     }
 
     private static DateTimeOffset AtMoscowMidnight(DateOnly date)

@@ -16,7 +16,8 @@
           type="button"
           [attr.aria-label]="'booking.chooseType' | translate: { name: meetingType.name }"
           [attr.aria-pressed]="meetingTypeId() === meetingType.id"
-          (click)="meetingTypeId.set(meetingType.id)"
+          [disabled]="saving()"
+          (click)="selectType(meetingType.id)"
         >
           {{ 'booking.choose' | translate }}
         </button>
@@ -25,6 +26,25 @@
       <li>{{ 'booking.emptyCatalog' | translate }}</li>
     }
   </ul>
+}
+
+@if (confirmed(); as booking) {
+  <p role="status">
+    {{
+      'booking.confirmed'
+        | translate
+          : {
+              name: booking.meetingTypeName,
+              date: booking.startsAt.slice(0, 10),
+              start: booking.startsAt.slice(11, 16),
+              end: booking.endsAt.slice(11, 16),
+            }
+    }}
+  </p>
+}
+
+@if (confirmationError(); as error) {
+  <p role="alert">{{ error | translate }}</p>
 }
 
 @if (window.isLoading()) {
@@ -36,7 +56,7 @@
     <h2 id="choose-slot">{{ 'booking.chooseSlot' | translate }}</h2>
     <p>{{ 'booking.timeZone' | translate: { zone: window.value().timeZone } }}</p>
     <label for="booking-date">{{ 'booking.date' | translate }}</label>
-    <select id="booking-date" (change)="selectDate($event)">
+    <select id="booking-date" [disabled]="saving()" (change)="selectDate($event)">
       @for (option of dates(); track option) {
         <option [value]="option" [selected]="option === date()">{{ option }}</option>
       }
@@ -48,7 +68,8 @@
           type="button"
           [outlined]="startsAt() !== slot.startsAt"
           [attr.aria-pressed]="startsAt() === slot.startsAt"
-          (click)="startsAt.set(slot.startsAt)"
+          [disabled]="saving()"
+          (click)="selectSlot(slot.startsAt)"
         >
           {{ slot.startsAt.slice(11, 16) }}–{{ slot.endsAt.slice(11, 16) }}
         </button>
@@ -56,5 +77,10 @@
         <p>{{ 'booking.emptySlots' | translate }}</p>
       }
     </div>
+    @if (startsAt()) {
+      <button pButton type="button" class="confirm" [disabled]="saving()" (click)="confirm()">
+        {{ 'booking.confirm' | translate }}
+      </button>
+    }
   </section>
 }

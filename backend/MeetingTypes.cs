@@ -4,18 +4,6 @@ using Npgsql;
 
 namespace Backend;
 
-internal static class ApiErrors
-{
-    internal const string InvalidDataMessage =
-        "Заполните идентификатор, название и описание. Длительность должна быть целым положительным числом минут.";
-
-    internal static ActionResult InvalidData() => new BadRequestObjectResult(new InvalidDataError
-    {
-        Code = InvalidDataErrorCode.Invalid_data,
-        Message = InvalidDataMessage,
-    });
-}
-
 internal sealed class MeetingTypesOperations(NpgsqlDataSource database, TimeProvider clock) : IMeetingTypesController
 {
     public async Task<ActionResult<MeetingType>> CreateMeetingTypeAsync(
@@ -75,14 +63,31 @@ internal sealed class MeetingTypesOperations(NpgsqlDataSource database, TimeProv
         command.Parameters.AddWithValue(id);
         if (await command.ExecuteScalarAsync(cancellationToken) is not int durationMinutes)
         {
-            return new NotFoundObjectResult(new MeetingTypeNotFoundError
-            {
-                Code = MeetingTypeNotFoundErrorCode.Meeting_type_not_found,
-                Message = "Тип встречи не найден.",
-            });
+            return ApiErrors.MeetingTypeNotFound();
         }
 
-        return MoscowCalendar.CreateWindow(clock.GetUtcNow(), durationMinutes);
+        var window = MoscowCalendar.CreateWindow(clock.GetUtcNow(), durationMinutes);
+        if (window.Slots.Count == 0)
+        {
+            return window;
+        }
+
+        await using var occupiedCommand = database.CreateCommand("""
+            SELECT starts_at, ends_at FROM bookings
+            WHERE tstzrange(starts_at, ends_at, '[)') && tstzrange($1, $2, '[)')
+            """);
+        occupiedCommand.Parameters.AddWithValue(window.Slots.First().StartsAt.UtcDateTime);
+        occupiedCommand.Parameters.AddWithValue(window.Slots.Last().EndsAt.UtcDateTime);
+        await using var reader = await occupiedCommand.ExecuteReaderAsync(cancellationToken);
+        var occupied = new List<(DateTimeOffset Start, DateTimeOffset End)>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            occupied.Add((reader.GetDateTime(0), reader.GetDateTime(1)));
+        }
+
+        window.Slots = window.Slots.Where(slot =>
+            !occupied.Any(booking => slot.StartsAt < booking.End && booking.Start < slot.EndsAt)).ToList();
+        return window;
     }
 
     private static bool ContainsNullCharacter(MeetingType body) =>

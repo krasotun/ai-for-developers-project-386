@@ -84,3 +84,52 @@ op listSlots(@path id: string):
       @statusCode status: 404;
       @body error: MeetingTypeNotFoundError;
     };
+
+/** An RFC 3339 timestamp with an explicit UTC designator or numeric offset. */
+@pattern("^[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt][0-9]{2}:[0-9]{2}:[0-9]{2}(\\.[0-9]+)?([Zz]|[+-][0-9]{2}:[0-9]{2})$")
+scalar BookingStart extends string;
+
+model BookingRequest {
+  ...Record<never>;
+  meetingTypeId: RequiredText;
+  startsAt: BookingStart;
+}
+
+model Booking {
+  id: string;
+  meetingTypeId: string;
+  meetingTypeName: string;
+  startsAt: offsetDateTime;
+  endsAt: offsetDateTime;
+}
+
+model InvalidStartError {
+  code: "invalid_start";
+  message: string;
+}
+
+model SlotTakenError {
+  code: "slot_taken";
+  message: string;
+}
+
+@route("/api/bookings")
+@tag("Bookings")
+@post
+op createBooking(@body request: BookingRequest):
+  | {
+      @statusCode status: 201;
+      @body result: Booking;
+    }
+  | {
+      @statusCode status: 400;
+      @body error: InvalidDataError | InvalidStartError;
+    }
+  | {
+      @statusCode status: 404;
+      @body error: MeetingTypeNotFoundError;
+    }
+  | {
+      @statusCode status: 409;
+      @body error: SlotTakenError;
+    };
