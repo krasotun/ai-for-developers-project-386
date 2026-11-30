@@ -1,36 +1,15 @@
 using Backend.Generated;
 using Microsoft.AspNetCore.Mvc;
-using Npgsql;
 using System.Globalization;
 
 namespace Backend;
 
 internal sealed class BookingsOperations(
-    NpgsqlDataSource database, TimeProvider clock, IHttpContextAccessor context) : IBookingsController
+    ICalendarStore store, TimeProvider clock, IHttpContextAccessor context) : IBookingsController
 {
     public async Task<ActionResult<ICollection<Booking>>> ListUpcomingBookingsAsync(CancellationToken cancellationToken)
     {
-        await using var command = database.CreateCommand("""
-            SELECT b.id, b.meeting_type_id, m.name, b.starts_at, b.ends_at
-            FROM bookings b
-            JOIN meeting_types m ON m.id = b.meeting_type_id
-            WHERE b.starts_at > $1
-            ORDER BY b.starts_at
-            """);
-        command.Parameters.AddWithValue(clock.GetUtcNow().UtcDateTime);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        var bookings = new List<Booking>();
-        while (await reader.ReadAsync(cancellationToken))
-        {
-            bookings.Add(new Booking
-            {
-                Id = reader.GetGuid(0).ToString(),
-                MeetingTypeId = reader.GetString(1),
-                MeetingTypeName = reader.GetString(2),
-                StartsAt = MoscowCalendar.ToMoscow(reader.GetFieldValue<DateTimeOffset>(3)),
-                EndsAt = MoscowCalendar.ToMoscow(reader.GetFieldValue<DateTimeOffset>(4)),
-            });
-        }
+        var bookings = await store.ListUpcomingBookingsAsync(clock.GetUtcNow(), cancellationToken);
 
         CalendarResponse.SetRefresh(context.HttpContext!.Response, clock.GetUtcNow(), bookings.FirstOrDefault()?.StartsAt);
         return new OkObjectResult(bookings);
@@ -45,8 +24,7 @@ internal sealed class BookingsOperations(
             return ApiErrors.InvalidData(ApiErrors.InvalidBookingDataMessage);
         }
 
-        var meetingType = await FindMeetingTypeAsync(body.MeetingTypeId, cancellationToken);
-        if (meetingType is not { } type)
+        if (await store.FindMeetingTypeAsync(body.MeetingTypeId, cancellationToken) is not { } type)
         {
             return ApiErrors.MeetingTypeNotFound();
         }
@@ -60,17 +38,16 @@ internal sealed class BookingsOperations(
             });
         }
 
-        var id = Guid.NewGuid();
-        await using var command = database.CreateCommand("""
-            INSERT INTO bookings (id, meeting_type_id, starts_at, ends_at) VALUES ($1, $2, $3, $4)
-            ON CONFLICT ON CONSTRAINT bookings_non_overlapping DO NOTHING
-            """);
-        command.Parameters.AddWithValue(id);
-        command.Parameters.AddWithValue(body.MeetingTypeId);
-        command.Parameters.AddWithValue(slot.StartsAt.UtcDateTime);
-        command.Parameters.AddWithValue(slot.EndsAt.UtcDateTime);
+        var booking = new Booking
+        {
+            Id = Guid.NewGuid().ToString(),
+            MeetingTypeId = body.MeetingTypeId,
+            MeetingTypeName = type.Name,
+            StartsAt = slot.StartsAt,
+            EndsAt = slot.EndsAt,
+        };
 
-        if (await command.ExecuteNonQueryAsync(cancellationToken) == 0)
+        if (!await store.TryAddBookingAsync(booking, cancellationToken))
         {
             return new ConflictObjectResult(new SlotTakenError
             {
@@ -79,29 +56,10 @@ internal sealed class BookingsOperations(
             });
         }
 
-        return new ObjectResult(new Booking
-        {
-            Id = id.ToString(),
-            MeetingTypeId = body.MeetingTypeId,
-            MeetingTypeName = type.Name,
-            StartsAt = slot.StartsAt,
-            EndsAt = slot.EndsAt,
-        })
+        return new ObjectResult(booking)
         {
             StatusCode = StatusCodes.Status201Created,
         };
-    }
-
-    private async Task<(string Name, int DurationMinutes)?> FindMeetingTypeAsync(
-        string id, CancellationToken cancellationToken)
-    {
-        await using var command = database.CreateCommand("""
-            SELECT name, COALESCE(duration_minutes_bigint, duration_minutes)::integer
-            FROM meeting_types WHERE id = $1
-            """);
-        command.Parameters.AddWithValue(id);
-        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
-        return await reader.ReadAsync(cancellationToken) ? (reader.GetString(0), reader.GetInt32(1)) : null;
     }
 
     private static bool TryReadStart(string text, out DateTimeOffset instant, out bool hasFraction)
