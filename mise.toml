@@ -56,15 +56,7 @@ run = "npm ci"
 [tasks.generate-api]
 dir = "api"
 depends = ["deps:api", "deps:tools"]
-run = """
-npx tsp compile main.tsp --warn-as-error &&
-  dotnet nswag openapi2cscontroller /input:openapi.yaml /output:../backend/Generated/CalendarApi.cs \
-    /jsonlibrary:SystemTextJson /jsonlibraryversion:10.0 /namespace:Backend.Generated \
-    /controllerstyle:Partial /controllertarget:AspNetCore /usecancellationtoken:true \
-    /useactionresulttype:true /generatenullablereferencetypes:true \
-    /operationgenerationmode:MultipleClientsFromFirstTagAndOperationId &&
-  npx ng-openapi-gen --input openapi.yaml --output ../frontend/src/app/api
-"""
+run = "sh generate.sh . ../backend/Generated/CalendarApi.cs ../frontend/src/app/api"
 
 [tasks."check:contract"]
 dir = "api"
@@ -73,14 +65,9 @@ depends = ["deps:api", "deps:tools"]
 run = '''
 generated=$(mktemp -d)
 trap 'rm -rf "$generated"' EXIT
-npx tsp compile main.tsp --warn-as-error --output-dir "$generated" && diff -u openapi.yaml "$generated/openapi.yaml" &&
-dotnet nswag openapi2cscontroller /input:"$generated/openapi.yaml" /output:"$generated/CalendarApi.cs" \
-  /jsonlibrary:SystemTextJson /jsonlibraryversion:10.0 /namespace:Backend.Generated \
-  /controllerstyle:Partial /controllertarget:AspNetCore /usecancellationtoken:true \
-  /useactionresulttype:true /generatenullablereferencetypes:true \
-  /operationgenerationmode:MultipleClientsFromFirstTagAndOperationId &&
+sh generate.sh "$generated" "$generated/CalendarApi.cs" "$generated/frontend-api" &&
+diff -u openapi.yaml "$generated/openapi.yaml" &&
 diff -u ../backend/Generated/CalendarApi.cs "$generated/CalendarApi.cs" &&
-npx ng-openapi-gen --input "$generated/openapi.yaml" --output "$generated/frontend-api" &&
 diff -r ../frontend/src/app/api "$generated/frontend-api"
 '''
 

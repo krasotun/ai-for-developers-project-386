@@ -1,13 +1,9 @@
 import { Service, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { map, type Observable } from 'rxjs';
 import { Api } from '../api/api';
 import { createMeetingType, listMeetingTypes, listSlots } from '../api/functions';
-import type {
-  InvalidDataError,
-  MeetingType,
-  MeetingTypeExistsError,
-  SlotWindow,
-} from '../api/models';
+import type { InvalidDataError, MeetingType, MeetingTypeExistsError } from '../api/models';
+import { calendarSnapshot } from '../calendar/calendar-refresh';
 
 export type { MeetingType };
 
@@ -22,8 +18,10 @@ export class MeetingTypesService {
     return this.api.invoke(listMeetingTypes);
   }
 
-  slots(id: string): Observable<SlotWindow> {
-    return this.api.invoke(listSlots, { id });
+  slots(id: string) {
+    const pathSafe = !/[^A-Za-z0-9._~-]/.test(id) && id !== '.' && id !== '..';
+    const params = pathSafe ? { id } : { id: 'by-id', meetingTypeId: id };
+    return this.api.invoke$Response(listSlots, params).pipe(map(calendarSnapshot));
   }
 
   create(meetingType: MeetingType): Observable<MeetingType> {

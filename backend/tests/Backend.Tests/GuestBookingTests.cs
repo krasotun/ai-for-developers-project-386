@@ -29,7 +29,10 @@ public class GuestBookingTests
         var earlierBooking = await earlier.Content.ReadFromJsonAsync<BookingData>();
 
         clock.Now = new DateTimeOffset(2027, 6, 3, 9, 59, 0, TimeSpan.FromHours(3));
-        Assert.Equal(new[] { earlierBooking, laterBooking }, await ReadUpcomingAsync(client));
+        using var upcoming = await client.GetAsync("/api/bookings/upcoming");
+        upcoming.EnsureSuccessStatusCode();
+        Assert.Equal(new[] { earlierBooking, laterBooking }, await upcoming.Content.ReadFromJsonAsync<BookingData[]>());
+        Assert.Equal("60000", Assert.Single(upcoming.Headers.GetValues("Calendar-Refresh-After")));
 
         clock.Now = clock.Now.AddMinutes(1);
         Assert.Equal(laterBooking, Assert.Single(await ReadUpcomingAsync(client)));

@@ -1,10 +1,12 @@
 using Backend.Generated;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 
 namespace Backend;
 
-internal sealed class MeetingTypesOperations(NpgsqlDataSource database, TimeProvider clock) : IMeetingTypesController
+internal sealed class MeetingTypesOperations(
+    NpgsqlDataSource database, TimeProvider clock, IHttpContextAccessor context) : IMeetingTypesController
 {
     public async Task<ActionResult<MeetingType>> CreateMeetingTypeAsync(
         MeetingType body, CancellationToken cancellationToken)
@@ -57,8 +59,26 @@ internal sealed class MeetingTypesOperations(NpgsqlDataSource database, TimeProv
         return meetingTypes;
     }
 
-    public async Task<ActionResult<SlotWindow>> ListSlotsAsync(string id, CancellationToken cancellationToken)
+    public async Task<ActionResult<SlotWindow>> ListSlotsAsync(
+        string id, string? meetingTypeId, CancellationToken cancellationToken)
     {
+        var http = context.HttpContext!;
+        id = ReadPathId(http.Request, id);
+        if (http.Request.Query.TryGetValue(nameof(meetingTypeId), out var query))
+        {
+            if (id != "by-id" || query.Count != 1 || string.IsNullOrWhiteSpace(meetingTypeId))
+            {
+                return ApiErrors.InvalidData();
+            }
+
+            id = meetingTypeId;
+        }
+
+        if (id.Contains('\0', StringComparison.Ordinal))
+        {
+            return ApiErrors.InvalidData();
+        }
+
         await using var command = database.CreateCommand("SELECT duration_minutes FROM meeting_types WHERE id = $1");
         command.Parameters.AddWithValue(id);
         if (await command.ExecuteScalarAsync(cancellationToken) is not int durationMinutes)
@@ -66,10 +86,20 @@ internal sealed class MeetingTypesOperations(NpgsqlDataSource database, TimeProv
             return ApiErrors.MeetingTypeNotFound();
         }
 
-        var window = MoscowCalendar.CreateWindow(clock.GetUtcNow(), durationMinutes);
+        var now = clock.GetUtcNow();
+        var window = MoscowCalendar.CreateWindow(now, durationMinutes);
+        await RemoveOccupiedSlotsAsync(window, cancellationToken);
+        var midnight = MoscowCalendar.NextMidnight(now);
+        var nextStart = window.Slots.FirstOrDefault()?.StartsAt;
+        CalendarResponse.SetRefresh(http.Response, clock.GetUtcNow(), nextStart < midnight ? nextStart : midnight);
+        return window;
+    }
+
+    private async Task RemoveOccupiedSlotsAsync(SlotWindow window, CancellationToken cancellationToken)
+    {
         if (window.Slots.Count == 0)
         {
-            return window;
+            return;
         }
 
         await using var occupiedCommand = database.CreateCommand("""
@@ -87,7 +117,22 @@ internal sealed class MeetingTypesOperations(NpgsqlDataSource database, TimeProv
 
         window.Slots = window.Slots.Where(slot =>
             !occupied.Any(booking => slot.StartsAt < booking.End && booking.Start < slot.EndsAt)).ToList();
-        return window;
+    }
+
+    private static string ReadPathId(HttpRequest request, string routeId)
+    {
+        // Routing leaves %2F encoded but already decodes %25. Decode the original segment once
+        // so an ID containing a literal "%2F" stays distinct from one containing a slash.
+        var path = request.HttpContext.Features.Get<IHttpRequestFeature>()?.RawTarget
+            ?.Split('?', 2)[0].TrimEnd('/');
+        if (path is null)
+        {
+            return routeId;
+        }
+
+        var end = path.LastIndexOf('/');
+        var start = end > 0 ? path.LastIndexOf('/', end - 1) : -1;
+        return start >= 0 ? Uri.UnescapeDataString(path[(start + 1)..end]) : routeId;
     }
 
     private static bool ContainsNullCharacter(MeetingType body) =>

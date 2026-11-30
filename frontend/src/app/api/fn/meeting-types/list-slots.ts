@@ -10,13 +10,23 @@ import { RequestBuilder } from '../../request-builder';
 import { SlotWindow } from '../../models/slot-window';
 
 export interface ListSlots$Params {
+
+/**
+ * A meeting type ID encoded as one URL path segment. The server percent-decodes it once: `a%2Fb` selects `a/b`, while `a%252Fb` selects `a%2Fb`. When `meetingTypeId` is present, this segment must be `by-id`.
+ */
   id: string;
+
+/**
+ * Exact meeting type ID, encoded as a single query value. Use `/api/meeting-types/by-id/slots?meetingTypeId=...` for IDs that cannot survive URL path normalization (e.g. `.` or `..`). The path alone still selects the literal ID `by-id`.
+ */
+  meetingTypeId?: string;
 }
 
 export function listSlots(http: HttpClient, rootUrl: string, params: ListSlots$Params, context?: HttpContext): Observable<StrictHttpResponse<SlotWindow>> {
   const rb = new RequestBuilder(rootUrl, listSlots.PATH, 'get');
   if (params) {
     rb.path('id', params.id, {});
+    rb.query('meetingTypeId', params.meetingTypeId, {"explode":false});
   }
 
   return http.request(

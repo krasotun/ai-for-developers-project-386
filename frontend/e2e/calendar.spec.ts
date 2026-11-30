@@ -1,6 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
-import { randomUUID } from 'node:crypto';
 
 test('a guest books a slot and the owner sees it in the Moscow schedule', async ({
   page: owner,
@@ -16,7 +15,7 @@ test('a guest books a slot and the owner sees it in the Moscow schedule', async 
   await owner.goto('/admin');
   const schedule = owner.getByRole('region', { name: 'Предстоящие записи' });
   await expect(schedule).toContainText('Предстоящих записей нет.');
-  await owner.getByLabel('Идентификатор').fill(`consult-${randomUUID()}`);
+  await owner.getByLabel('Идентификатор').fill('..');
   await owner.getByLabel('Название').fill('Консультация');
   await owner.getByLabel('Описание').fill('Обсудим вопрос');
   await owner.getByLabel('Длительность (минуты)').fill('45');

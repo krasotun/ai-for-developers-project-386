@@ -31,7 +31,10 @@ public class GuestSlotsTests(CalendarDatabase database) : IClassFixture<Calendar
 
         var shortWindow = await GetWindowAsync(client, "short");
         Assert.Contains(new SlotData("2027-06-04T17:30:00+03:00", "2027-06-04T18:00:00+03:00"), shortWindow.Slots);
-        Assert.Empty((await GetWindowAsync(client, "oversize")).Slots);
+        using var noSlots = await client.GetAsync("/api/meeting-types/oversize/slots");
+        noSlots.EnsureSuccessStatusCode();
+        Assert.Empty((await noSlots.Content.ReadFromJsonAsync<WindowData>())!.Slots);
+        Assert.Equal("50400000", Assert.Single(noSlots.Headers.GetValues("Calendar-Refresh-After")));
 
         clock.Now = new DateTimeOffset(2027, 6, 3, 21, 0, 0, TimeSpan.Zero);
         var nextWindow = await GetWindowAsync(client, "long");
@@ -52,6 +55,43 @@ public class GuestSlotsTests(CalendarDatabase database) : IClassFixture<Calendar
         Assert.NotNull(error);
         Assert.Equal("meeting_type_not_found", error["code"]);
         Assert.False(string.IsNullOrWhiteSpace(error["message"]));
+    }
+
+    [Fact]
+    public async Task SlotLookupPreservesExactIdsAcrossPathAndQueryEncoding()
+    {
+        await using var server = database.StartServer();
+        // TestServer does not supply the original encoded request target.
+        server.UseKestrel();
+        using var client = server.CreateClient();
+
+        var cases = new (string Id, int Duration, string Segment, string Query)[]
+        {
+            (".", 20, "by-id", "?meetingTypeId=."),
+            ("..", 21, "by-id", "?meetingTypeId=.."),
+            ("by-id", 22, "by-id", ""),
+            ("x/y", 23, "x%2Fy", ""),
+            ("x%2Fy", 24, "x%252Fy", ""),
+            (" /+?кириллица# ", 25, "by-id", "?meetingTypeId=%20%2F%2B%3Fкириллица%23%20"),
+        };
+
+        foreach (var (id, duration, _, _) in cases)
+        {
+            await CreateMeetingTypeAsync(client, id, duration);
+        }
+
+        foreach (var (_, duration, segment, query) in cases)
+        {
+            var window = await client.GetFromJsonAsync<WindowData>($"/api/meeting-types/{segment}/slots{query}");
+            Assert.NotNull(window);
+            var slot = window.Slots[^1];
+            Assert.Equal(TimeSpan.FromMinutes(duration),
+                DateTimeOffset.Parse(slot.EndsAt, System.Globalization.CultureInfo.InvariantCulture)
+                - DateTimeOffset.Parse(slot.StartsAt, System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        using var invalid = await client.GetAsync("/api/meeting-types/by-id/slots?meetingTypeId=.&meetingTypeId=..");
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 
     private static async Task CreateMeetingTypeAsync(HttpClient client, string id, int durationMinutes)

@@ -93,9 +93,13 @@ namespace Backend.Generated
         System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.ICollection<MeetingType>>> ListMeetingTypesAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
 
+        /// <param name="id">A meeting type ID encoded as one URL path segment. The server percent-decodes it once: `a%2Fb` selects `a/b`, while `a%252Fb` selects `a%2Fb`. When `meetingTypeId` is present, this segment must be `by-id`.</param>
+
+        /// <param name="meetingTypeId">Exact meeting type ID, encoded as a single query value. Use `/api/meeting-types/by-id/slots?meetingTypeId=...` for IDs that cannot survive URL path normalization (e.g. `.` or `..`). The path alone still selects the literal ID `by-id`.</param>
+
         /// <returns>The request has succeeded.</returns>
 
-        System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<SlotWindow>> ListSlotsAsync(string id, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+        System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<SlotWindow>> ListSlotsAsync(string id, string? meetingTypeId, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
     }
 
@@ -125,12 +129,14 @@ namespace Backend.Generated
             return _implementation.ListMeetingTypesAsync(cancellationToken);
         }
 
+        /// <param name="id">A meeting type ID encoded as one URL path segment. The server percent-decodes it once: `a%2Fb` selects `a/b`, while `a%252Fb` selects `a%2Fb`. When `meetingTypeId` is present, this segment must be `by-id`.</param>
+        /// <param name="meetingTypeId">Exact meeting type ID, encoded as a single query value. Use `/api/meeting-types/by-id/slots?meetingTypeId=...` for IDs that cannot survive URL path normalization (e.g. `.` or `..`). The path alone still selects the literal ID `by-id`.</param>
         /// <returns>The request has succeeded.</returns>
         [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("api/meeting-types/{id}/slots")]
-        public System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<SlotWindow>> ListSlots(string id, System.Threading.CancellationToken cancellationToken)
+        public System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<SlotWindow>> ListSlots(string id, [Microsoft.AspNetCore.Mvc.FromQuery] string? meetingTypeId, System.Threading.CancellationToken cancellationToken)
         {
 
-            return _implementation.ListSlotsAsync(id, cancellationToken);
+            return _implementation.ListSlotsAsync(id, meetingTypeId, cancellationToken);
         }
 
     }

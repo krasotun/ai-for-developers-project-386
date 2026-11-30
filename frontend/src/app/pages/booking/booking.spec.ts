@@ -93,9 +93,60 @@ describe('Booking', () => {
     await fixture.whenStable();
     http.verify();
   });
+
+  it('refreshes open slots at server boundaries and rolls over the Moscow dates', async () => {
+    const { fixture, compiled, http } = await chooseDate('..');
+    const slotsUrl = '/api/meeting-types/by-id/slots?meetingTypeId=..';
+    findButton(compiled, '10:00–10:45')?.click();
+
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      document.dispatchEvent(new Event('visibilitychange'));
+      fixture.detectChanges();
+      http
+        .expectOne(slotsUrl)
+        .flush(
+          { ...slotWindow, slots: [firstSlot, nextSlot] },
+          { headers: { 'Calendar-Refresh-After': '1000' } },
+        );
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      http
+        .expectOne(slotsUrl)
+        .flush(
+          { ...slotWindow, slots: [nextSlot] },
+          { headers: { 'Calendar-Refresh-After': '1000' } },
+        );
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(findButton(compiled, '10:00–10:45')).toBeUndefined();
+      expect(findButton(compiled, RU.booking.confirm)).toBeUndefined();
+      expect(findButton(compiled, '11:00–11:45')).toBeDefined();
+
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      http.expectOne(slotsUrl).flush({
+        ...slotWindow,
+        fromDate: '2027-06-05',
+        throughDate: '2027-06-18',
+        slots: [],
+      });
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      const dates = compiled.querySelector<HTMLSelectElement>('select')!;
+      expect(dates.value).toBe('2027-06-05');
+      expect(dates.options[13].value).toBe('2027-06-18');
+      expect(dates.options).toHaveLength(14);
+      http.verify();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
-async function chooseDate() {
+async function chooseDate(id = 'consult') {
   await TestBed.configureTestingModule({
     imports: [Booking],
     providers: [provideTestTranslations(), provideHttpClient(), provideHttpClientTesting()],
@@ -109,7 +160,7 @@ async function chooseDate() {
   const http = TestBed.inject(HttpTestingController);
   http.expectOne('/api/meeting-types').flush([
     {
-      id: 'consult',
+      id,
       name: 'Консультация',
       description: 'Обсуждение вопроса',
       durationMinutes: 45,
@@ -123,7 +174,11 @@ async function chooseDate() {
   findButton(compiled, RU.booking.choose)?.click();
   fixture.detectChanges();
   http
-    .expectOne('/api/meeting-types/consult/slots')
+    .expectOne(
+      id === '..'
+        ? '/api/meeting-types/by-id/slots?meetingTypeId=..'
+        : '/api/meeting-types/consult/slots',
+    )
     .flush({ ...slotWindow, slots: [firstSlot, nextSlot] });
   await fixture.whenStable();
 

@@ -75,10 +75,20 @@ op listMeetingTypes(): MeetingType[];
 @route("/api/meeting-types/{id}/slots")
 @tag("MeetingTypes")
 @get
-op listSlots(@path id: string):
+op listSlots(
+  /** A meeting type ID encoded as one URL path segment. The server percent-decodes it once: `a%2Fb` selects `a/b`, while `a%252Fb` selects `a%2Fb`. When `meetingTypeId` is present, this segment must be `by-id`. */
+  @path id: string,
+  /** Exact meeting type ID, encoded as a single query value. Use `/api/meeting-types/by-id/slots?meetingTypeId=...` for IDs that cannot survive URL path normalization (e.g. `.` or `..`). The path alone still selects the literal ID `by-id`. */
+  @query meetingTypeId?: string,
+):
   | {
       @statusCode status: 200;
+      ...CalendarRefresh;
       @body result: SlotWindow;
+    }
+  | {
+      @statusCode status: 400;
+      @body error: InvalidDataError;
     }
   | {
       @statusCode status: 404;
@@ -112,7 +122,16 @@ model InvalidStartError {
 @route("/api/bookings/upcoming")
 @tag("Bookings")
 @get
-op listUpcomingBookings(): Booking[];
+op listUpcomingBookings(): {
+  @statusCode status: 200;
+  ...CalendarRefresh;
+  @body result: Booking[];
+};
+
+alias CalendarRefresh = {
+  /** Milliseconds until the next time boundary affecting the returned data. Omitted when no boundary is pending. */
+  @header("Calendar-Refresh-After") refreshAfter?: int32;
+};
 
 model SlotTakenError {
   code: "slot_taken";

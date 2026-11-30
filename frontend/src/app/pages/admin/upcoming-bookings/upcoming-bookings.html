@@ -5,14 +5,14 @@
   } @else if (upcoming.error()) {
     <p role="alert">{{ 'admin.upcoming.failed' | translate }}</p>
   } @else if (upcoming.hasValue()) {
-    @if (upcoming.value().length > 0) {
+    @if (upcoming.value().data.length > 0) {
       <p>{{ 'admin.upcoming.timeZone' | translate }}</p>
       <ul>
-        @for (booking of upcoming.value(); track booking.id) {
+        @for (booking of upcoming.value().data; track booking.id) {
           <li>
             <strong>{{ booking.meetingTypeName }}</strong> —
-            <time [attr.datetime]="booking.startsAt">{{ booking.startsAt.slice(0, 10) }}</time>,
-            <span>{{ booking.startsAt.slice(11, 16) }}–{{ booking.endsAt.slice(11, 16) }}</span>
+            <time [attr.datetime]="booking.startsAt">{{ date(booking.startsAt) }}</time>,
+            <span>{{ time(booking.startsAt) }}–{{ time(booking.endsAt) }}</span>
           </li>
         }
       </ul>

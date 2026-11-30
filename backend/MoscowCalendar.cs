@@ -13,6 +13,9 @@ internal static class MoscowCalendar
 
     internal static DateTimeOffset ToMoscow(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, Zone);
 
+    internal static DateTimeOffset NextMidnight(DateTimeOffset now) =>
+        AtMoscowMidnight(DateOnly.FromDateTime(ToMoscow(now).DateTime).AddDays(1));
+
     internal static SlotWindow CreateWindow(DateTimeOffset now, int durationMinutes)
     {
         var today = DateOnly.FromDateTime(ToMoscow(now).DateTime);

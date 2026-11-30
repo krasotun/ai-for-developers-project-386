@@ -5,7 +5,8 @@ using System.Globalization;
 
 namespace Backend;
 
-internal sealed class BookingsOperations(NpgsqlDataSource database, TimeProvider clock) : IBookingsController
+internal sealed class BookingsOperations(
+    NpgsqlDataSource database, TimeProvider clock, IHttpContextAccessor context) : IBookingsController
 {
     public async Task<ActionResult<ICollection<Booking>>> ListUpcomingBookingsAsync(CancellationToken cancellationToken)
     {
@@ -31,6 +32,7 @@ internal sealed class BookingsOperations(NpgsqlDataSource database, TimeProvider
             });
         }
 
+        CalendarResponse.SetRefresh(context.HttpContext!.Response, clock.GetUtcNow(), bookings.FirstOrDefault()?.StartsAt);
         return new OkObjectResult(bookings);
     }
 

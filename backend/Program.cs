@@ -8,6 +8,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddCors(o => o.AddPolicy("dev", p => p
     .WithOrigins("http://localhost:4200")
+    .WithExposedHeaders(CalendarResponse.RefreshHeader)
     .AllowAnyHeader()
     .AllowAnyMethod()));
 
@@ -29,6 +30,7 @@ builder.Services.AddSingleton(sp => NpgsqlDataSource.Create(
     sp.GetRequiredService<IConfiguration>().GetConnectionString("Calendar")
         ?? throw new InvalidOperationException("Connection string 'Calendar' is not configured.")));
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IMeetingTypesController, MeetingTypesOperations>();
 builder.Services.AddScoped<IBookingsController, BookingsOperations>();
 

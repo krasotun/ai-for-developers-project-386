@@ -1,8 +1,9 @@
 import { Service, inject } from '@angular/core';
-import type { Observable } from 'rxjs';
+import { map, type Observable } from 'rxjs';
 import { Api } from '../api/api';
 import { createBooking, listUpcomingBookings } from '../api/functions';
 import type { Booking, BookingRequest } from '../api/models';
+import { calendarSnapshot } from '../calendar/calendar-refresh';
 
 @Service()
 export class BookingsService {
@@ -12,7 +13,7 @@ export class BookingsService {
     return this.api.invoke(createBooking, { body: booking });
   }
 
-  listUpcoming(): Observable<Booking[]> {
-    return this.api.invoke(listUpcomingBookings);
+  listUpcoming() {
+    return this.api.invoke$Response(listUpcomingBookings).pipe(map(calendarSnapshot));
   }
 }

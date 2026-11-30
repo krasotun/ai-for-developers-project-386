@@ -120,6 +120,39 @@ describe('Admin page', () => {
     expect(status?.textContent).toContain(String(meetingType.durationMinutes));
   });
 
+  it('removes a booking from the open schedule at the server-supplied start boundary', async () => {
+    const { fixture, page, http } = await renderAdmin(false);
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
+    try {
+      http.expectOne('/api/bookings/upcoming').flush(
+        [
+          {
+            id: 'first',
+            meetingTypeId: 'consult',
+            meetingTypeName: 'Консультация',
+            startsAt: '2027-06-03T10:00:00+03:00',
+            endsAt: '2027-06-03T10:45:00+03:00',
+          },
+        ],
+        { headers: { 'Calendar-Refresh-After': '1000' } },
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(page.querySelector('section li')?.textContent).toContain('Консультация');
+
+      await vi.advanceTimersByTimeAsync(1000);
+      fixture.detectChanges();
+      http.expectOne('/api/bookings/upcoming').flush([]);
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(page.querySelector('section li')).toBeNull();
+      expect(page.querySelector('section')?.textContent).toContain('Предстоящих записей нет.');
+      http.verify();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not send an incomplete meeting type', async () => {
     const { page, http } = await renderAdmin();
 
