@@ -40,6 +40,13 @@
     "saved": "Created meeting type “{{name}}” — {{minutes}} min.",
     "duplicate": "This identifier is already in use. Choose another one.",
     "invalid": "Complete all fields and enter a positive whole number of minutes.",
-    "failed": "Could not save the meeting type. Please try again."
+    "failed": "Could not save the meeting type. Please try again.",
+    "upcoming": {
+      "title": "Upcoming bookings",
+      "loading": "Loading bookings…",
+      "failed": "Could not load upcoming bookings.",
+      "empty": "There are no upcoming bookings.",
+      "timeZone": "Moscow time"
+    }
   }
 }

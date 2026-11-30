@@ -68,10 +68,23 @@ mise run check
 в `frontend/src/app/api/` (ng-openapi-gen). `mise run check` сравнивает
 все три результата с повторной генерацией.
 
+Браузерный сценарий запускает Angular и настоящий API через Playwright.
+Для локального прогона на PostgreSQL из Docker Compose создайте отдельную пустую
+базу и передайте её строку подключения:
+
+```bash
+docker compose exec postgres createdb -U postgres calendar_e2e
+mise exec -- npm exec --prefix frontend -- playwright install chromium
+export CALENDAR_E2E_POSTGRES='Host=localhost;Database=calendar_e2e;Username=postgres'
+mise run frontend:e2e
+docker compose exec postgres dropdb -U postgres calendar_e2e
+```
+
 Полный состав задач содержится в `mise.toml`. При коммите Git проверяет
 подготовленные файлы и сообщение, перед push запускает `mise run check`.
-В GitHub Actions дополнительно проверяются workflow, конфигурация Dependabot,
-сообщения коммитов и история на секреты. Dependabot еженедельно предлагает
+В GitHub Actions дополнительно запускается браузерный сценарий и проверяются
+workflow, конфигурация Dependabot, сообщения коммитов и история на секреты.
+Dependabot еженедельно предлагает
 обновления npm, NuGet и GitHub Actions с задержкой семь дней.
 
 OSV-Scanner проверяет `frontend/package-lock.json` отдельно: по понедельникам

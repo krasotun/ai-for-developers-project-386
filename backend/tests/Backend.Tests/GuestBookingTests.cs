@@ -10,6 +10,34 @@ namespace Backend.Tests;
 public class GuestBookingTests
 {
     [Fact]
+    public async Task UpcomingShowsDifferentTypesInOrderAndHidesStartedBookingsWithoutFreeingTheirTime()
+    {
+        await using var database = new TestDatabaseScope();
+        await database.Database.InitializeAsync();
+        var clock = new FixedClock();
+        await using var server = StartServer(database.Database, clock);
+        using var client = server.CreateClient();
+        Assert.Empty(await ReadUpcomingAsync(client));
+        await CreateMeetingTypeAsync(client, "hour", 60);
+        await CreateMeetingTypeAsync(client, "half-hour", 30);
+
+        using var later = await ConfirmAsync(client, "half-hour", "2027-06-03T11:00:00+03:00");
+        using var earlier = await ConfirmAsync(client, "hour", "2027-06-03T10:00:00+03:00");
+        Assert.Equal(HttpStatusCode.Created, later.StatusCode);
+        Assert.Equal(HttpStatusCode.Created, earlier.StatusCode);
+        var laterBooking = await later.Content.ReadFromJsonAsync<BookingData>();
+        var earlierBooking = await earlier.Content.ReadFromJsonAsync<BookingData>();
+
+        clock.Now = new DateTimeOffset(2027, 6, 3, 9, 59, 0, TimeSpan.FromHours(3));
+        Assert.Equal(new[] { earlierBooking, laterBooking }, await ReadUpcomingAsync(client));
+
+        clock.Now = clock.Now.AddMinutes(1);
+        Assert.Equal(laterBooking, Assert.Single(await ReadUpcomingAsync(client)));
+        Assert.DoesNotContain(await ReadSlotsAsync(client, "half-hour"),
+            slot => slot.StartsAt == "2027-06-03T10:30:00+03:00");
+    }
+
+    [Fact]
     public async Task ConfirmationReturnsTheBookedIntervalInMoscowAndPersistsAcrossRestart()
     {
         await using var database = new TestDatabaseScope();
@@ -65,9 +93,10 @@ public class GuestBookingTests
         using var second = await secondRequest;
 
         var responses = new[] { first, second };
-        Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
+        var winner = Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Created);
         var conflict = Assert.Single(responses, response => response.StatusCode == HttpStatusCode.Conflict);
         await AssertErrorAsync(conflict, HttpStatusCode.Conflict, "slot_taken");
+        Assert.Equal(await winner.Content.ReadFromJsonAsync<BookingData>(), Assert.Single(await ReadUpcomingAsync(firstGuest)));
 
         Assert.DoesNotContain(await ReadSlotsAsync(firstGuest, "hour"), slot => slot.StartsAt == hourStart);
         var secondWindow = await ReadSlotsAsync(secondGuest, "half-hour");
@@ -124,9 +153,16 @@ public class GuestBookingTests
         Assert.Equal(HttpStatusCode.Created, allowed.StatusCode);
     }
 
-    private static WebApplicationFactory<Program> StartServer(CalendarDatabase database) =>
+    private static WebApplicationFactory<Program> StartServer(CalendarDatabase database, FixedClock? clock = null) =>
         database.StartServer().WithWebHostBuilder(host => host.ConfigureTestServices(services =>
-            services.AddSingleton<TimeProvider>(new FixedClock())));
+            services.AddSingleton<TimeProvider>(clock ?? new FixedClock())));
+
+    private static async Task<BookingData[]> ReadUpcomingAsync(HttpClient client)
+    {
+        var bookings = await client.GetFromJsonAsync<BookingData[]>("/api/bookings/upcoming");
+        Assert.NotNull(bookings);
+        return bookings;
+    }
 
     private static async Task CreateMeetingTypeAsync(HttpClient client, string id, int durationMinutes)
     {
@@ -162,7 +198,9 @@ public class GuestBookingTests
 
     private sealed class FixedClock : TimeProvider
     {
-        public override DateTimeOffset GetUtcNow() => new(2027, 6, 3, 6, 0, 0, TimeSpan.Zero);
+        public DateTimeOffset Now { get; set; } = new(2027, 6, 3, 6, 0, 0, TimeSpan.Zero);
+
+        public override DateTimeOffset GetUtcNow() => Now.ToUniversalTime();
     }
 
     private sealed class TestDatabaseScope : IAsyncDisposable

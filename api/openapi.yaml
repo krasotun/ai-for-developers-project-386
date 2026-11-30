@@ -45,6 +45,22 @@ paths:
           application/json:
             schema:
               $ref: '#/components/schemas/BookingRequest'
+  /api/bookings/upcoming:
+    get:
+      operationId: listUpcomingBookings
+      description: Bookings whose start is strictly in the future, sorted by start time.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Booking'
+      tags:
+        - Bookings
   /api/meeting-types:
     post:
       operationId: createMeetingType

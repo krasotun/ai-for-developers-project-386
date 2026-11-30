@@ -22,7 +22,7 @@ const meetingType: MeetingType = {
   durationMinutes: 45,
 };
 
-async function renderAdmin(): Promise<{
+async function renderAdmin(flushEmptySchedule = true): Promise<{
   fixture: ComponentFixture<Admin>;
   page: HTMLElement;
   http: HttpTestingController;
@@ -35,11 +35,16 @@ async function renderAdmin(): Promise<{
   const fixture = TestBed.createComponent(Admin);
   seedRussianTranslations();
   fixture.detectChanges();
-  await fixture.whenStable();
+  const http = TestBed.inject(HttpTestingController);
+  if (flushEmptySchedule) {
+    http.expectOne('/api/bookings/upcoming').flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
   return {
     fixture,
     page: fixture.nativeElement as HTMLElement,
-    http: TestBed.inject(HttpTestingController),
+    http,
   };
 }
 
@@ -64,6 +69,37 @@ function submitMeetingTypeForm(page: HTMLElement): void {
 }
 
 describe('Admin page', () => {
+  it('shows upcoming meeting types, dates and Moscow times in order', async () => {
+    const { fixture, page, http } = await renderAdmin(false);
+    const request = http.expectOne('/api/bookings/upcoming');
+    expect(request.request.method).toBe('GET');
+    request.flush([
+      {
+        id: 'first',
+        meetingTypeId: 'consult',
+        meetingTypeName: 'Консультация',
+        startsAt: '2027-06-03T10:00:00+03:00',
+        endsAt: '2027-06-03T10:45:00+03:00',
+      },
+      {
+        id: 'second',
+        meetingTypeId: 'review',
+        meetingTypeName: 'Обзор',
+        startsAt: '2027-06-04T09:00:00+03:00',
+        endsAt: '2027-06-04T09:30:00+03:00',
+      },
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(page.querySelector('section')?.textContent).toContain('Время по Москве');
+    expect(
+      Array.from(page.querySelectorAll('section li'), (item) =>
+        item.textContent.trim().replace(/\s+/g, ' '),
+      ),
+    ).toEqual(['Консультация — 2027-06-03, 10:00–10:45', 'Обзор — 2027-06-04, 09:00–09:30']);
+  });
+
   it('creates a meeting type and shows its name and duration', async () => {
     const { fixture, page, http } = await renderAdmin();
     expect(page.textContent).toContain(RU.admin.profile);

@@ -36,6 +36,14 @@ namespace Backend.Generated
 
         System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<Booking>> CreateBookingAsync(BookingRequest body, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
 
+        /// <remarks>
+        /// Bookings whose start is strictly in the future, sorted by start time.
+        /// </remarks>
+
+        /// <returns>The request has succeeded.</returns>
+
+        System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.ICollection<Booking>>> ListUpcomingBookingsAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken));
+
     }
 
     [System.CodeDom.Compiler.GeneratedCode("NSwag", "14.8.0.0 (NJsonSchema v11.6.2.0 (Newtonsoft.Json v13.0.0.0))")]
@@ -54,6 +62,17 @@ namespace Backend.Generated
         {
 
             return _implementation.CreateBookingAsync(body, cancellationToken);
+        }
+
+        /// <remarks>
+        /// Bookings whose start is strictly in the future, sorted by start time.
+        /// </remarks>
+        /// <returns>The request has succeeded.</returns>
+        [Microsoft.AspNetCore.Mvc.HttpGet, Microsoft.AspNetCore.Mvc.Route("api/bookings/upcoming")]
+        public System.Threading.Tasks.Task<Microsoft.AspNetCore.Mvc.ActionResult<System.Collections.Generic.ICollection<Booking>>> ListUpcomingBookings(System.Threading.CancellationToken cancellationToken)
+        {
+
+            return _implementation.ListUpcomingBookingsAsync(cancellationToken);
         }
 
     }

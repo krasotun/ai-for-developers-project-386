@@ -7,6 +7,33 @@ namespace Backend;
 
 internal sealed class BookingsOperations(NpgsqlDataSource database, TimeProvider clock) : IBookingsController
 {
+    public async Task<ActionResult<ICollection<Booking>>> ListUpcomingBookingsAsync(CancellationToken cancellationToken)
+    {
+        await using var command = database.CreateCommand("""
+            SELECT b.id, b.meeting_type_id, m.name, b.starts_at, b.ends_at
+            FROM bookings b
+            JOIN meeting_types m ON m.id = b.meeting_type_id
+            WHERE b.starts_at > $1
+            ORDER BY b.starts_at
+            """);
+        command.Parameters.AddWithValue(clock.GetUtcNow().UtcDateTime);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var bookings = new List<Booking>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            bookings.Add(new Booking
+            {
+                Id = reader.GetGuid(0).ToString(),
+                MeetingTypeId = reader.GetString(1),
+                MeetingTypeName = reader.GetString(2),
+                StartsAt = MoscowCalendar.ToMoscow(reader.GetFieldValue<DateTimeOffset>(3)),
+                EndsAt = MoscowCalendar.ToMoscow(reader.GetFieldValue<DateTimeOffset>(4)),
+            });
+        }
+
+        return new OkObjectResult(bookings);
+    }
+
     public async Task<ActionResult<Booking>> CreateBookingAsync(
         BookingRequest body, CancellationToken cancellationToken)
     {

@@ -149,6 +149,11 @@ dir = "frontend"
 depends = ["deps:frontend"]
 run = "npx ng test --no-watch --no-progress"
 
+[tasks."frontend:e2e"]
+dir = "frontend"
+depends = ["deps:frontend", "deps:backend"]
+run = "npm run e2e"
+
 # Build and autofix
 [tasks.build]
 depends = ["backend:build", "frontend:build"]

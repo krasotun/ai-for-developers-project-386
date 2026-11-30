@@ -108,6 +108,12 @@ model InvalidStartError {
   message: string;
 }
 
+/** Bookings whose start is strictly in the future, sorted by start time. */
+@route("/api/bookings/upcoming")
+@tag("Bookings")
+@get
+op listUpcomingBookings(): Booking[];
+
 model SlotTakenError {
   code: "slot_taken";
   message: string;

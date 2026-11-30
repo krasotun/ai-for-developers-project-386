@@ -3,6 +3,8 @@
 
 export type { CreateBooking$Params as CreateBooking$Params } from './fn/bookings/create-booking';
 export { createBooking as createBooking } from './fn/bookings/create-booking';
+export type { ListUpcomingBookings$Params as ListUpcomingBookings$Params } from './fn/bookings/list-upcoming-bookings';
+export { listUpcomingBookings as listUpcomingBookings } from './fn/bookings/list-upcoming-bookings';
 export type { ListMeetingTypes$Params as ListMeetingTypes$Params } from './fn/meeting-types/list-meeting-types';
 export { listMeetingTypes as listMeetingTypes } from './fn/meeting-types/list-meeting-types';
 export type { CreateMeetingType$Params as CreateMeetingType$Params } from './fn/meeting-types/create-meeting-type';
