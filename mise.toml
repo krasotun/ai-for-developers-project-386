@@ -53,7 +53,7 @@ outputs = ["node_modules/.package-lock.json"]
 run = "npm ci"
 
 # Regenerates the OpenAPI document and both generated codebases from the contract.
-[tasks.generate]
+[tasks.generate-api]
 dir = "api"
 depends = ["deps:api", "deps:tools"]
 run = """

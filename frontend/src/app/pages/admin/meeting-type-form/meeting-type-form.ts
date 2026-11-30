@@ -1,10 +1,12 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject, signal } from '@angular/core';
+import { Component, DestroyRef, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormField, form, min, required } from '@angular/forms/signals';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ButtonDirective } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
 import { Textarea } from 'primeng/textarea';
+import { finalize } from 'rxjs';
 import {
   ApiError,
   MeetingType,
@@ -26,6 +28,7 @@ const emptyMeetingType = (): MeetingType => ({
 })
 export class MeetingTypeForm {
   private readonly meetingTypes = inject(MeetingTypesService);
+  private readonly destroyRef = inject(DestroyRef);
 
   protected readonly meetingType = signal<MeetingType>(emptyMeetingType());
   protected readonly meetingTypeForm = form(this.meetingType, (path) => {
@@ -40,7 +43,7 @@ export class MeetingTypeForm {
   protected readonly saved = signal<MeetingType | null>(null);
   protected readonly error = signal<string | null>(null);
 
-  protected async save(event: SubmitEvent): Promise<void> {
+  protected save(event: SubmitEvent): void {
     event.preventDefault();
     if (this.saving() || this.meetingTypeForm().invalid()) {
       return;
@@ -49,15 +52,19 @@ export class MeetingTypeForm {
     this.saving.set(true);
     this.saved.set(null);
     this.error.set(null);
-    try {
-      const created = await this.meetingTypes.create(this.meetingType());
-      this.saved.set(created);
-      this.meetingType.set(emptyMeetingType());
-    } catch (response) {
-      this.error.set(errorKey(response));
-    } finally {
-      this.saving.set(false);
-    }
+    this.meetingTypes
+      .create(this.meetingType())
+      .pipe(
+        takeUntilDestroyed(this.destroyRef),
+        finalize(() => this.saving.set(false)),
+      )
+      .subscribe({
+        next: (created) => {
+          this.saved.set(created);
+          this.meetingType.set(emptyMeetingType());
+        },
+        error: (response: unknown) => this.error.set(errorKey(response)),
+      });
   }
 }
 

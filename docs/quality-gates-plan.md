@@ -7,7 +7,7 @@
 
 | Инструмент                     | Что делает                                                                                                                                                                                                                            | Включён                    |
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
-| TypeSpec + generated-code gate | `mise run generate` обновляет `api/openapi.yaml`, `backend/Generated/CalendarApi.cs` (NSwag) и `frontend/src/app/api/` (ng-openapi-gen); `mise run check:contract` генерирует всё во временный каталог и сравнивает с рабочим деревом | в составе `mise run check` |
+| TypeSpec + generated-code gate | `mise run generate-api` обновляет `api/openapi.yaml`, `backend/Generated/CalendarApi.cs` (NSwag) и `frontend/src/app/api/` (ng-openapi-gen); `mise run check:contract` генерирует всё во временный каталог и сравнивает с рабочим деревом | в составе `mise run check` |
 
 ## Следующие работы
 
