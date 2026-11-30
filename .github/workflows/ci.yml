@@ -17,6 +17,16 @@ jobs:
     if: github.event_name == 'pull_request' || !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:18@sha256:64c8b0d31e4ab6ea665e8426ea406a94bf52de3c05b3a4a8bf713704eefa9328
+        env:
+          POSTGRES_DB: calendar_e2e
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready --health-interval 2s --health-timeout 3s --health-retries 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -27,6 +37,13 @@ jobs:
           version: '2026.11.14'
           cache: true
       - run: mise run check
+      - name: Install Chromium for browser tests
+        working-directory: frontend
+        run: mise exec -- npx playwright install --with-deps chromium
+      - name: Run browser tests against the real API
+        env:
+          CALENDAR_E2E_POSTGRES: Host=localhost;Database=calendar_e2e;Username=postgres
+        run: mise run frontend:e2e
       - name: Lint workflows and Dependabot configuration
         env:
           GH_TOKEN: ${{ github.token }}

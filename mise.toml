@@ -25,7 +25,11 @@ postinstall = { task = "deps" }
 
 # Dependencies
 [tasks.deps]
-depends = ["deps:backend", "deps:frontend"]
+depends = ["deps:backend", "deps:frontend", "deps:api", "deps:tools"]
+
+[tasks."deps:tools"]
+sources = ["dotnet-tools.json"]
+run = "dotnet tool restore"
 
 [tasks."deps:backend"]
 dir = "backend"
@@ -42,9 +46,34 @@ sources = ["package.json", "package-lock.json"]
 outputs = ["node_modules/.package-lock.json"]
 run = "npm ci"
 
+[tasks."deps:api"]
+dir = "api"
+sources = ["package.json", "package-lock.json"]
+outputs = ["node_modules/.package-lock.json"]
+run = "npm ci"
+
+# Regenerates the OpenAPI document and both generated codebases from the contract.
+[tasks.generate-api]
+dir = "api"
+depends = ["deps:api", "deps:tools"]
+run = "sh generate.sh . ../backend/Generated/CalendarApi.cs ../frontend/src/app/api"
+
+[tasks."check:contract"]
+dir = "api"
+depends = ["deps:api", "deps:tools"]
+# Regenerate into a temporary directory so stale generated files cannot mask changes.
+run = '''
+generated=$(mktemp -d)
+trap 'rm -rf "$generated"' EXIT
+sh generate.sh "$generated" "$generated/CalendarApi.cs" "$generated/frontend-api" &&
+diff -u openapi.yaml "$generated/openapi.yaml" &&
+diff -u ../backend/Generated/CalendarApi.cs "$generated/CalendarApi.cs" &&
+diff -r ../frontend/src/app/api "$generated/frontend-api"
+'''
+
 # Checks
 [tasks.check]
-depends = ["check:backend", "check:frontend", "lint:markdown", "lint:typos", "lint:agents"]
+depends = ["check:contract", "check:backend", "check:frontend", "lint:markdown", "lint:typos", "lint:agents"]
 
 [tasks."lint:markdown"]
 run = "rumdl check README.md"
@@ -56,7 +85,7 @@ run = "typos"
 run = "agnix --strict AGENTS.md"
 
 [tasks."check:backend"]
-depends = ["backend:lint", "backend:smoke"]
+depends = ["backend:lint", "backend:smoke", "backend:test"]
 
 [tasks."backend:build"]
 dir = "backend"
@@ -73,6 +102,11 @@ run = "dotnet format Backend.sln --verify-no-changes --no-restore"
 dir = "backend"
 depends = ["backend:build"]
 run = "dotnet test Backend.sln --no-build --filter Category=Smoke"
+
+[tasks."backend:test"]
+dir = "backend"
+depends = ["backend:build"]
+run = "dotnet test Backend.sln --no-build"
 
 [tasks."check:frontend"]
 depends = ["frontend:lint", "frontend:styles", "frontend:format", "frontend:build", "frontend:test"]
@@ -101,6 +135,11 @@ run = "npx ng build"
 dir = "frontend"
 depends = ["deps:frontend"]
 run = "npx ng test --no-watch --no-progress"
+
+[tasks."frontend:e2e"]
+dir = "frontend"
+depends = ["deps:frontend", "deps:backend"]
+run = "npm run e2e"
 
 # Build and autofix
 [tasks.build]
