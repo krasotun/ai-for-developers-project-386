@@ -17,9 +17,10 @@ internal sealed class MeetingTypesOperations(
             return ApiErrors.InvalidData();
         }
 
+        // Keep the legacy column populated for older API instances on upgraded databases.
         await using var command = database.CreateCommand("""
-            INSERT INTO meeting_types (id, name, description, duration_minutes)
-            VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING
+            INSERT INTO meeting_types (id, name, description, duration_minutes, duration_minutes_bigint)
+            VALUES ($1, $2, $3, $4, $4) ON CONFLICT (id) DO NOTHING
             """);
         command.Parameters.AddWithValue(body.Id);
         command.Parameters.AddWithValue(body.Name);
@@ -41,7 +42,9 @@ internal sealed class MeetingTypesOperations(
         CancellationToken cancellationToken)
     {
         await using var command = database.CreateCommand("""
-            SELECT id, name, description, duration_minutes FROM meeting_types ORDER BY id
+            SELECT id, name, description,
+                   COALESCE(duration_minutes_bigint, duration_minutes)::integer
+            FROM meeting_types ORDER BY id
             """);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         var meetingTypes = new List<MeetingType>();
@@ -79,7 +82,10 @@ internal sealed class MeetingTypesOperations(
             return ApiErrors.InvalidData();
         }
 
-        await using var command = database.CreateCommand("SELECT duration_minutes FROM meeting_types WHERE id = $1");
+        await using var command = database.CreateCommand("""
+            SELECT COALESCE(duration_minutes_bigint, duration_minutes)::integer
+            FROM meeting_types WHERE id = $1
+            """);
         command.Parameters.AddWithValue(id);
         if (await command.ExecuteScalarAsync(cancellationToken) is not int durationMinutes)
         {

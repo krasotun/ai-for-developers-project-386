@@ -95,7 +95,10 @@ internal sealed class BookingsOperations(
     private async Task<(string Name, int DurationMinutes)?> FindMeetingTypeAsync(
         string id, CancellationToken cancellationToken)
     {
-        await using var command = database.CreateCommand("SELECT name, duration_minutes FROM meeting_types WHERE id = $1");
+        await using var command = database.CreateCommand("""
+            SELECT name, COALESCE(duration_minutes_bigint, duration_minutes)::integer
+            FROM meeting_types WHERE id = $1
+            """);
         command.Parameters.AddWithValue(id);
         await using var reader = await command.ExecuteReaderAsync(cancellationToken);
         return await reader.ReadAsync(cancellationToken) ? (reader.GetString(0), reader.GetInt32(1)) : null;

@@ -18,9 +18,7 @@
 | Squawk + sqruff | `mise run lint:sql` проверяет миграции под PostgreSQL 18, `mise run lint:sql-format` — их синтаксис и стиль | `mise run check` |
 
 Локальные команды сравнения по умолчанию используют `origin/main`; в CI
-`QUALITY_BASE` указывает на базовый коммит PR. Squawk пока блокирует общий прогон:
-правило `prefer-bigint-over-int` срабатывает на `duration_minutes` в
-`backend/Migrations/001_meeting_types.sql`.
+`QUALITY_BASE` указывает на базовый коммит PR.
 
 ### Локальные daemons
 
