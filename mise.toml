@@ -158,7 +158,8 @@ run = "dotnet test Backend.sln --no-build --filter Category=Smoke"
 
 [tasks."backend:test"]
 dir = "backend"
-depends = ["backend:build"]
+# Coverlet instruments assemblies in place; finish other consumers first.
+depends = ["backend:lint", "backend:smoke"]
 run = '''
 set -eu
 results=$(mktemp -d)
