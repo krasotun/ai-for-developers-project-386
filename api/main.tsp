@@ -3,6 +3,7 @@ import "@typespec/openapi3";
 
 using TypeSpec.Http;
 
+/** Manage meeting types, view available slots, and book meetings. */
 @service(#{ title: "Calendar" })
 namespace Calendar;
 

@@ -16,12 +16,16 @@ public sealed class CalendarDatabase : IAsyncLifetime
         ?? "Host=localhost;Database=postgres;Username=postgres";
 
     public WebApplicationFactory<Program> StartServer() => new WebApplicationFactory<Program>()
-        .WithWebHostBuilder(host => host.UseSetting("ConnectionStrings:Calendar",
-            new NpgsqlConnectionStringBuilder(admin) { Database = name, Pooling = false }.ConnectionString));
+        .WithWebHostBuilder(host => host.UseSetting("ConnectionStrings:Calendar", ConnectionString));
+
+    public NpgsqlConnection CreateConnection() => new(ConnectionString);
 
     public Task InitializeAsync() => ExecuteAsync($"CREATE DATABASE {name}");
 
     public Task DisposeAsync() => ExecuteAsync($"DROP DATABASE IF EXISTS {name} WITH (FORCE)");
+
+    private string ConnectionString =>
+        new NpgsqlConnectionStringBuilder(admin) { Database = name, Pooling = false }.ConnectionString;
 
     private async Task ExecuteAsync(string sql)
     {
