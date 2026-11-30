@@ -80,6 +80,19 @@ mise run frontend:e2e
 docker compose exec postgres dropdb -U postgres calendar_e2e
 ```
 
+Вместо Docker Compose для локальной работы можно запустить PostgreSQL, API и
+Angular через `mise daemons start frontend`. Приложение будет на
+`http://127.0.0.1:14420`, API — на `http://127.0.0.1:15488`, PostgreSQL — на
+`127.0.0.1:15432`. Чтобы остановить процессы, выполните `mise daemons stop`.
+Для браузерного прогона с этим PostgreSQL создайте отдельную базу командой
+`mise exec postgres@18 -- createdb -h 127.0.0.1 -p 15432 -U postgres calendar_e2e`
+и укажите `Port=15432` в `CALENDAR_E2E_POSTGRES`.
+
+Для pull request CI проверяет совместимость OpenAPI, требует 80% покрытия
+изменённых строк и мутационный балл от 60% для изменённых исходников Angular.
+Отчёты покрытия доступны в артефакте `coverage`. Команды проверок перечислены
+в [плане проверок качества](docs/quality-gates-plan.md).
+
 Полный состав задач содержится в `mise.toml`. При коммите Git проверяет
 подготовленные файлы и сообщение, перед push запускает `mise run check`.
 В GitHub Actions дополнительно запускается браузерный сценарий и проверяются

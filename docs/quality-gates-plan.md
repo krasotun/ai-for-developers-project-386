@@ -9,57 +9,26 @@
 | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- |
 | TypeSpec + generated-code gate | `mise run generate-api` обновляет `api/openapi.yaml`, `backend/Generated/CalendarApi.cs` (NSwag) и `frontend/src/app/api/` (ng-openapi-gen); `mise run check:contract` генерирует всё во временный каталог и сравнивает с рабочим деревом | в составе `mise run check` |
 | Playwright + axe-core | `mise run frontend:e2e` проверяет бронирование в браузере с настоящим API и доступность расписания | отдельный шаг CI после `mise run check` |
+| vacuum | `mise run lint:openapi` проверяет сгенерированный OpenAPI; ошибки блокируют сборку | `mise run check` |
+| oasdiff | `mise run check:api-breaking` блокирует ломающие изменения API относительно общей базы веток | CI для PR |
+| diff-cover | `mise run check:diff-coverage` требует 80% покрытия изменённых строк по отчётам Cobertura обеих частей; сгенерированный код исключён | CI для PR; отчёты публикуются и для push |
+| Knip | `mise run frontend:dependencies` ищет проблемы только с зависимостями (`--dependencies`) | `mise run check` |
+| dependency-cruiser | `mise run frontend:architecture` запрещает циклы и зависимости от верхних слоёв | `mise run check` |
+| StrykerJS | `mise run frontend:mutation` проверяет изменённые исходники приложения с порогом 60%; пропускает тесты, сгенерированный код и пустой набор файлов | CI для PR |
+| Squawk + sqruff | `mise run lint:sql` проверяет миграции под PostgreSQL 18, `mise run lint:sql-format` — их синтаксис и стиль | `mise run check` |
 
-## Следующие работы
-
-Подключай инструмент только после наступления условия из таблицы.
-
-| Инструмент            | Условие                                                             | Ограничение                                                                                 |
-| --------------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `mise daemons`        | когда для локального e2e понадобятся PostgreSQL, backend и frontend | `experimental = true`, pitchfork ≥ 2.25, пин версии                                         |
-| vacuum                | когда TypeSpec сгенерирует `openapi.yaml`                           | совместимость со Spectral ограничена                                                        |
-| oasdiff               | когда появится API-контракт                                         | команда: `oasdiff breaking base.yaml rev.yaml`                                              |
-| diff-cover            | когда тесты начнут публиковать coverage                             | нужен lcov или Cobertura                                                                    |
-| Knip                  | когда фронтенд разрастётся                                          | только `--dependencies`: свойства из шаблонов дают ложные срабатывания                      |
-| dependency-cruiser    | когда появятся слои                                                 | только `no-circular` и явные запреты; `no-orphans` ложно ругается на компоненты из шаблонов |
-| StrykerJS             | когда тесты станут осмысленными                                     | changed-files; пустой `--mutate` возвращает код 1                                           |
-| squawk                | когда появятся SQL-миграции                                         | PostgreSQL only                                                                             |
+Локальные команды сравнения по умолчанию используют `origin/main`; в CI
+`QUALITY_BASE` указывает на базовый коммит PR. Squawk пока блокирует общий прогон:
+правило `prefer-bigint-over-int` срабатывает на `duration_minutes` в
+`backend/Migrations/001_meeting_types.sql`.
 
 ### Локальные daemons
 
-Ниже — фрагменты для добавления в `mise.toml`, а не замена текущей конфигурации.
-Версия pitchfork фиксируется в `mise.lock`.
-
-```toml
-[settings]
-experimental = true
-
-[tools]
-pitchfork = "2.36"
-
-[daemons.postgres]
-preset = "postgres"
-version = "18"
-port = { auto = true, base = 5432 }
-
-[daemons.backend]
-run = "exec dotnet watch run --project backend/Backend.csproj --launch-profile http"
-ready_port = 5248
-depends = ["postgres"]
-
-[daemons.frontend]
-run = "exec npm start --prefix frontend"
-ready_port = 4200
-```
-
-Управление: `mise daemons start|stop|restart|status|logs|tui`, список в JSON —
-`mise daemons ls --json`.
-
-- `auto = ["start", "stop"]` требует активированного шелла. Тогда `experimental = true`
-  нужно установить глобально через `mise settings experimental=true`, иначе `stop`
-  не сработает при выходе из проекта.
-- В CI daemons не нужны: PostgreSQL подключается через `services:`, фронтенд — через
-  Playwright `webServer`.
+Конфигурация в `mise.toml`, версия pitchfork зафиксирована в `mise.lock`.
+`mise daemons start frontend` поднимает PostgreSQL, API и Angular в порядке
+зависимостей на отдельных локальных портах. `mise daemons start postgres`
+подходит для локальных тестов; Playwright запускает собственные API и Angular
+и требует отдельную пустую базу. CI запускает PostgreSQL через `services:`.
 
 ## Осознанно не подключаем
 
@@ -71,7 +40,6 @@ ready_port = 4200
 | syncpack                                                | в репозитории один npm-пакет                             |
 | Trivy / Grype / Hadolint                                | нет Dockerfile и образов                                 |
 | TFLint / Kubeconform / ansible-lint                     | нет Terraform, Kubernetes и Ansible                      |
-| sqruff                                                  | нет SQL; вернётся вместе с squawk при появлении миграций |
 | Conftest / easement / schemalens / database_consistency | нет своих policy, Go-моделей и ActiveRecord              |
 | publint / arethetypeswrong                              | пакеты не публикуются                                    |
 | lychee                                                  | мало ссылок, зависимость от сети                         |

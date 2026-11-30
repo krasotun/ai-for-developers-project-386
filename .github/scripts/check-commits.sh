@@ -10,5 +10,5 @@ elif ! git cat-file -e "$from^{commit}"; then
   git fetch --no-tags origin "$from"
 fi
 
-frontend/node_modules/.bin/commitlint --config frontend/commitlint.config.mjs \
+npm run --silent --prefix frontend lint:commit -- \
   --from "$from" --to "$AFTER" --verbose

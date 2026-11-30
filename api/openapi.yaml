@@ -1,6 +1,7 @@
 openapi: 3.0.0
 info:
   title: Calendar
+  description: Manage meeting types, view available slots, and book meetings.
   version: 0.0.0
 tags:
   - name: MeetingTypes

@@ -1,10 +1,5 @@
 import { defineConfig } from '@playwright/test';
 
-const database = process.env['CALENDAR_E2E_POSTGRES'];
-if (!database) {
-  throw new Error('Set CALENDAR_E2E_POSTGRES to an empty, isolated PostgreSQL database.');
-}
-
 export default defineConfig({
   testDir: './e2e',
   use: {
@@ -16,9 +11,13 @@ export default defineConfig({
   webServer: [
     {
       cwd: '../backend',
-      command: 'dotnet run --no-launch-profile --urls http://127.0.0.1:15248',
+      command:
+        'node -e "if (!process.env.ConnectionStrings__Calendar) { ' +
+        "console.error('Set CALENDAR_E2E_POSTGRES to an empty, isolated PostgreSQL database.'); " +
+        'process.exit(1); }" && ' +
+        'dotnet run --no-launch-profile --urls http://127.0.0.1:15248',
       url: 'http://127.0.0.1:15248/health',
-      env: { ConnectionStrings__Calendar: database },
+      env: { ConnectionStrings__Calendar: process.env['CALENDAR_E2E_POSTGRES'] ?? '' },
       timeout: 120_000,
     },
     {
