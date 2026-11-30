@@ -1,68 +1,54 @@
-using System.Text.Json;
+using Backend.Generated;
+using Microsoft.AspNetCore.Mvc;
 using Npgsql;
 
 namespace Backend;
 
-internal sealed record MeetingType(string Id, string Name, string Description, int DurationMinutes);
-
-internal static class MeetingTypes
+internal static class ApiErrors
 {
-    // Names are matched exactly as documented in the contract, so unknown casing is invalid data.
-    private static readonly JsonSerializerOptions Json = new()
-    {
-        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
-        PropertyNameCaseInsensitive = false,
-    };
+    internal const string InvalidDataMessage =
+        "Заполните идентификатор, название и описание. Длительность должна быть целым положительным числом минут.";
 
-    internal static async Task<IResult> CreateAsync(HttpRequest request, NpgsqlDataSource database)
+    internal static ActionResult InvalidData() => new BadRequestObjectResult(new InvalidDataError
     {
-        MeetingType? meetingType;
-        try
-        {
-            meetingType = await JsonSerializer.DeserializeAsync<MeetingType>(
-                request.Body, Json, request.HttpContext.RequestAborted);
-        }
-        catch (JsonException)
-        {
-            return InvalidData();
-        }
+        Code = InvalidDataErrorCode.Invalid_data,
+        Message = InvalidDataMessage,
+    });
+}
 
-        if (meetingType is null
-            || !IsRequiredText(meetingType.Id)
-            || !IsRequiredText(meetingType.Name)
-            || !IsRequiredText(meetingType.Description)
-            || meetingType.DurationMinutes <= 0)
+internal sealed class MeetingTypesOperations(NpgsqlDataSource database) : IMeetingTypesController
+{
+    public async Task<ActionResult<MeetingType>> CreateMeetingTypeAsync(
+        MeetingType body, CancellationToken cancellationToken)
+    {
+        // PostgreSQL text cannot store NUL, so reject it here instead of failing with a server error.
+        if (ContainsNullCharacter(body))
         {
-            return InvalidData();
+            return ApiErrors.InvalidData();
         }
 
         await using var command = database.CreateCommand("""
             INSERT INTO meeting_types (id, name, description, duration_minutes)
             VALUES ($1, $2, $3, $4) ON CONFLICT (id) DO NOTHING
             """);
-        command.Parameters.AddWithValue(meetingType.Id);
-        command.Parameters.AddWithValue(meetingType.Name);
-        command.Parameters.AddWithValue(meetingType.Description);
-        command.Parameters.AddWithValue(meetingType.DurationMinutes);
-        if (await command.ExecuteNonQueryAsync(request.HttpContext.RequestAborted) == 0)
+        command.Parameters.AddWithValue(body.Id);
+        command.Parameters.AddWithValue(body.Name);
+        command.Parameters.AddWithValue(body.Description);
+        command.Parameters.AddWithValue(body.DurationMinutes);
+        if (await command.ExecuteNonQueryAsync(cancellationToken) == 0)
         {
-            return Results.Conflict(new
+            return new ConflictObjectResult(new MeetingTypeExistsError
             {
-                code = "meeting_type_exists",
-                message = "Этот идентификатор типа встречи уже занят.",
+                Code = MeetingTypeExistsErrorCode.Meeting_type_exists,
+                Message = "Этот идентификатор типа встречи уже занят.",
             });
         }
 
-        return Results.Created((string?)null, meetingType);
+        return new ObjectResult(body) { StatusCode = StatusCodes.Status201Created };
     }
 
-    // PostgreSQL text cannot store NUL, so reject it here instead of failing with a server error.
-    private static bool IsRequiredText(string? value) =>
-        !string.IsNullOrWhiteSpace(value) && !value.Contains('\0', StringComparison.Ordinal);
-
-    private static IResult InvalidData() => Results.BadRequest(new
-    {
-        code = "invalid_data",
-        message = "Заполните идентификатор, название и описание. Длительность должна быть целым положительным числом минут.",
-    });
+    private static bool ContainsNullCharacter(MeetingType body) =>
+        body.Id.Contains('\0', StringComparison.Ordinal)
+        || body.Name.Contains('\0', StringComparison.Ordinal)
+        || body.Description.Contains('\0', StringComparison.Ordinal);
 }

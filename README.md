@@ -62,8 +62,11 @@ HTTP-тесты создают и удаляют отдельные базы Pos
 mise run check
 ```
 
-Контракт описан в `api/main.tsp`. `mise run generate` обновляет
-`api/openapi.yaml`; `mise run check` сравнивает его с результатом генерации.
+Контракт описан в `api/main.tsp`. `mise run generate-api` обновляет
+`api/openapi.yaml` и сгенерированный код обеих частей: серверные
+контрактные типы и контроллер в `backend/Generated/` (NSwag) и клиент
+в `frontend/src/app/api/` (ng-openapi-gen). `mise run check` сравнивает
+все три результата с повторной генерацией.
 
 Полный состав задач содержится в `mise.toml`. При коммите Git проверяет
 подготовленные файлы и сообщение, перед push запускает `mise run check`.

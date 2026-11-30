@@ -1,26 +1,19 @@
-import { HttpClient } from '@angular/common/http';
 import { Service, inject } from '@angular/core';
-import { firstValueFrom } from 'rxjs';
+import type { Observable } from 'rxjs';
+import { Api } from '../api/api';
+import { createMeetingType } from '../api/functions';
+import type { InvalidDataError, MeetingType, MeetingTypeExistsError } from '../api/models';
 
-/** Meeting type offered by the owner, as described in the API contract. */
-export interface MeetingType {
-  id: string;
-  name: string;
-  description: string;
-  durationMinutes: number;
-}
+export type { MeetingType };
 
 /** Error body of a rejected request; `code` is the stable reason clients switch on. */
-export interface ApiError {
-  code: string;
-  message: string;
-}
+export type ApiError = InvalidDataError | MeetingTypeExistsError;
 
 @Service()
 export class MeetingTypesService {
-  private readonly http = inject(HttpClient);
+  private readonly api = inject(Api);
 
-  create(meetingType: MeetingType): Promise<MeetingType> {
-    return firstValueFrom(this.http.post<MeetingType>('/api/meeting-types', meetingType));
+  create(meetingType: MeetingType): Observable<MeetingType> {
+    return this.api.invoke(createMeetingType, { body: meetingType });
   }
 }

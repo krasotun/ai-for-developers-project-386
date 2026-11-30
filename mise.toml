@@ -25,7 +25,11 @@ postinstall = { task = "deps" }
 
 # Dependencies
 [tasks.deps]
-depends = ["deps:backend", "deps:frontend", "deps:api"]
+depends = ["deps:backend", "deps:frontend", "deps:api", "deps:tools"]
+
+[tasks."deps:tools"]
+sources = ["dotnet-tools.json"]
+run = "dotnet tool restore"
 
 [tasks."deps:backend"]
 dir = "backend"
@@ -48,19 +52,36 @@ sources = ["package.json", "package-lock.json"]
 outputs = ["node_modules/.package-lock.json"]
 run = "npm ci"
 
-[tasks.generate]
+# Regenerates the OpenAPI document and both generated codebases from the contract.
+[tasks.generate-api]
 dir = "api"
-depends = ["deps:api"]
-run = "npx tsp compile main.tsp --warn-as-error"
+depends = ["deps:api", "deps:tools"]
+run = """
+npx tsp compile main.tsp --warn-as-error &&
+  dotnet nswag openapi2cscontroller /input:openapi.yaml /output:../backend/Generated/CalendarApi.cs \
+    /jsonlibrary:SystemTextJson /jsonlibraryversion:10.0 /namespace:Backend.Generated \
+    /controllerstyle:Partial /controllertarget:AspNetCore /usecancellationtoken:true \
+    /useactionresulttype:true /generatenullablereferencetypes:true \
+    /operationgenerationmode:MultipleClientsFromFirstTagAndOperationId &&
+  npx ng-openapi-gen --input openapi.yaml --output ../frontend/src/app/api
+"""
 
 [tasks."check:contract"]
 dir = "api"
-depends = ["deps:api"]
-# Compile into a temporary directory so a stale api/openapi.yaml cannot mask changes.
+depends = ["deps:api", "deps:tools"]
+# Regenerate into a temporary directory so stale generated files cannot mask changes.
 run = '''
 generated=$(mktemp -d)
 trap 'rm -rf "$generated"' EXIT
-npx tsp compile main.tsp --warn-as-error --output-dir "$generated" && diff -u openapi.yaml "$generated/openapi.yaml"
+npx tsp compile main.tsp --warn-as-error --output-dir "$generated" && diff -u openapi.yaml "$generated/openapi.yaml" &&
+dotnet nswag openapi2cscontroller /input:"$generated/openapi.yaml" /output:"$generated/CalendarApi.cs" \
+  /jsonlibrary:SystemTextJson /jsonlibraryversion:10.0 /namespace:Backend.Generated \
+  /controllerstyle:Partial /controllertarget:AspNetCore /usecancellationtoken:true \
+  /useactionresulttype:true /generatenullablereferencetypes:true \
+  /operationgenerationmode:MultipleClientsFromFirstTagAndOperationId &&
+diff -u ../backend/Generated/CalendarApi.cs "$generated/CalendarApi.cs" &&
+npx ng-openapi-gen --input "$generated/openapi.yaml" --output "$generated/frontend-api" &&
+diff -r ../frontend/src/app/api "$generated/frontend-api"
 '''
 
 # Checks

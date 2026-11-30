@@ -1,5 +1,7 @@
 using Backend;
+using Backend.Generated;
 using Npgsql;
+using System.Text.Json.Serialization;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,9 +10,21 @@ builder.Services.AddCors(o => o.AddPolicy("dev", p => p
     .AllowAnyHeader()
     .AllowAnyMethod()));
 
+builder.Services.AddControllers()
+    .AddJsonOptions(o =>
+    {
+        // Names are matched exactly as documented in the contract, so unknown casing is invalid data.
+        o.JsonSerializerOptions.PropertyNameCaseInsensitive = false;
+        // The contract types durationMinutes as an integer, so a JSON string is invalid data.
+        o.JsonSerializerOptions.NumberHandling = JsonNumberHandling.Strict;
+    });
+builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(o =>
+    o.InvalidModelStateResponseFactory = _ => ApiErrors.InvalidData());
+
 builder.Services.AddSingleton(sp => NpgsqlDataSource.Create(
     sp.GetRequiredService<IConfiguration>().GetConnectionString("Calendar")
         ?? throw new InvalidOperationException("Connection string 'Calendar' is not configured.")));
+builder.Services.AddScoped<IMeetingTypesController, MeetingTypesOperations>();
 
 var app = builder.Build();
 
@@ -23,7 +37,7 @@ await Database.MigrateAsync(
     app.Services.GetRequiredService<NpgsqlDataSource>(),
     app.Lifetime.ApplicationStopping);
 
-app.MapPost("/api/meeting-types", MeetingTypes.CreateAsync);
+app.MapControllers();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
 
