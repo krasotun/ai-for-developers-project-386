@@ -4,4 +4,7 @@
 export type { InvalidDataError } from './models/invalid-data-error';
 export type { MeetingType } from './models/meeting-type';
 export type { MeetingTypeExistsError } from './models/meeting-type-exists-error';
+export type { MeetingTypeNotFoundError } from './models/meeting-type-not-found-error';
 export type { RequiredText } from './models/required-text';
+export type { Slot } from './models/slot';
+export type { SlotWindow } from './models/slot-window';

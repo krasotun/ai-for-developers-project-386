@@ -24,6 +24,7 @@ builder.Services.Configure<Microsoft.AspNetCore.Mvc.ApiBehaviorOptions>(o =>
 builder.Services.AddSingleton(sp => NpgsqlDataSource.Create(
     sp.GetRequiredService<IConfiguration>().GetConnectionString("Calendar")
         ?? throw new InvalidOperationException("Connection string 'Calendar' is not configured.")));
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddScoped<IMeetingTypesController, MeetingTypesOperations>();
 
 var app = builder.Build();

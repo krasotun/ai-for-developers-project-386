@@ -16,7 +16,7 @@ internal static class ApiErrors
     });
 }
 
-internal sealed class MeetingTypesOperations(NpgsqlDataSource database) : IMeetingTypesController
+internal sealed class MeetingTypesOperations(NpgsqlDataSource database, TimeProvider clock) : IMeetingTypesController
 {
     public async Task<ActionResult<MeetingType>> CreateMeetingTypeAsync(
         MeetingType body, CancellationToken cancellationToken)
@@ -45,6 +45,44 @@ internal sealed class MeetingTypesOperations(NpgsqlDataSource database) : IMeeti
         }
 
         return new ObjectResult(body) { StatusCode = StatusCodes.Status201Created };
+    }
+
+    public async Task<ActionResult<ICollection<MeetingType>>> ListMeetingTypesAsync(
+        CancellationToken cancellationToken)
+    {
+        await using var command = database.CreateCommand("""
+            SELECT id, name, description, duration_minutes FROM meeting_types ORDER BY id
+            """);
+        await using var reader = await command.ExecuteReaderAsync(cancellationToken);
+        var meetingTypes = new List<MeetingType>();
+        while (await reader.ReadAsync(cancellationToken))
+        {
+            meetingTypes.Add(new MeetingType
+            {
+                Id = reader.GetString(0),
+                Name = reader.GetString(1),
+                Description = reader.GetString(2),
+                DurationMinutes = reader.GetInt32(3),
+            });
+        }
+
+        return meetingTypes;
+    }
+
+    public async Task<ActionResult<SlotWindow>> ListSlotsAsync(string id, CancellationToken cancellationToken)
+    {
+        await using var command = database.CreateCommand("SELECT duration_minutes FROM meeting_types WHERE id = $1");
+        command.Parameters.AddWithValue(id);
+        if (await command.ExecuteScalarAsync(cancellationToken) is not int durationMinutes)
+        {
+            return new NotFoundObjectResult(new MeetingTypeNotFoundError
+            {
+                Code = MeetingTypeNotFoundErrorCode.Meeting_type_not_found,
+                Message = "Тип встречи не найден.",
+            });
+        }
+
+        return MoscowCalendar.CreateWindow(clock.GetUtcNow(), durationMinutes);
     }
 
     private static bool ContainsNullCharacter(MeetingType body) =>

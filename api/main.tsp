@@ -49,3 +49,38 @@ op createMeetingType(@body request: MeetingType):
       @statusCode status: 409;
       @body error: MeetingTypeExistsError;
     };
+
+model Slot {
+  startsAt: offsetDateTime;
+  endsAt: offsetDateTime;
+}
+
+model SlotWindow {
+  timeZone: string;
+  fromDate: plainDate;
+  throughDate: plainDate;
+  slots: Slot[];
+}
+
+model MeetingTypeNotFoundError {
+  code: "meeting_type_not_found";
+  message: string;
+}
+
+@route("/api/meeting-types")
+@tag("MeetingTypes")
+@get
+op listMeetingTypes(): MeetingType[];
+
+@route("/api/meeting-types/{id}/slots")
+@tag("MeetingTypes")
+@get
+op listSlots(@path id: string):
+  | {
+      @statusCode status: 200;
+      @body result: SlotWindow;
+    }
+  | {
+      @statusCode status: 404;
+      @body error: MeetingTypeNotFoundError;
+    };

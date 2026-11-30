@@ -17,7 +17,17 @@
   },
   "booking": {
     "title": "Book a call",
-    "stub": "Call booking will live here. The page is under construction."
+    "loading": "Loading…",
+    "catalogError": "Could not load meeting types.",
+    "emptyCatalog": "No meeting types are available yet.",
+    "duration": "{{minutes}} min",
+    "choose": "Choose",
+    "chooseType": "Choose {{name}}",
+    "chooseSlot": "Choose a date and time",
+    "date": "Date",
+    "timeZone": "Moscow time ({{zone}})",
+    "slotsError": "Could not load available slots.",
+    "emptySlots": "There are no available slots on this date."
   },
   "admin": {
     "title": "Admin",
